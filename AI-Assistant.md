@@ -5,9 +5,10 @@ access points still run 6.6?"*, *"what needs an update in Fabric
 Office?"* — and a third-party model looks it up for you.
 
 > [!IMPORTANT]
-> **Today the assistant can only read.** Its two tools are pure database
-> lookups (`list_fabrics`, `list_devices`); it cannot sync, update or
-> change anything. A mutating tool, when one is added (e.g. proposing an
+> **Today the assistant can only read.** Its tools are database lookups
+> (`list_fabrics`, `list_devices`, `list_release_ratings`,
+> `get_release_rating`) plus `read_release_reports`, which reads public
+> forum sources; it cannot sync, update, rate or change anything. A mutating tool, when one is added (e.g. proposing an
 > update), must follow the inherited rule: nothing runs until a human
 > clicks Confirm in `POST /ai/conversations/{id}/messages/{message_id}/confirm`
 > (`app/web/routes/ai.py`) — the only code path that may execute an
