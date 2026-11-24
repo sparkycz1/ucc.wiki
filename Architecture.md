@@ -23,12 +23,12 @@ the app grows:
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Language | Python 3.14.7 | |
+| Language | Python 3.15.2 | base image pinned by digest as well as tag |
 | Web framework | FastAPI | async; the OpenAPI/Swagger endpoints are disabled — no REST API |
 | Templates / UI | Jinja2 + [htmx](https://htmx.org) (vendored locally) | no SPA build, no CDN |
-| Database | PostgreSQL 18.6 | via `asyncpg` + SQLAlchemy 2.0 (async); image pinned to an exact patch |
+| Database | PostgreSQL 18.6 | via `asyncpg` + SQLAlchemy 2.1 (async); image pinned to an exact patch |
 | Migrations | Alembic | async engine |
-| Task queue / broker | Redis 8.10.1 | **broker _and_ result backend** for [Celery](https://docs.celeryq.dev/); also backs the login rate limiter and the live-update pub/sub; image pinned to an exact patch |
+| Task queue / broker | Redis 8.10.2 | **broker _and_ result backend** for [Celery](https://docs.celeryq.dev/); also backs the login rate limiter and the live-update pub/sub; image pinned to an exact patch |
 | Background tasks | [Celery](https://docs.celeryq.dev/) + Celery Beat | one `worker` process pool, exactly one `beat` scheduler — see [Background tasks](#background-tasks-celery-and-celery-beat) |
 | UniFi API client | [`httpx`](https://www.python-httpx.org/) | async calls to UniFi Site Manager (`api.ui.com`) — `app/unifi/client.py`, the only place that talks to UniFi |
 | Cron scheduling | [`croniter`](https://github.com/kiorky/croniter) | parses standard 5-field cron expressions for Scheduling |
@@ -70,27 +70,22 @@ an API key when a Fabric is added or its key replaced; every sync runs in
 ### Dependency version notes
 
 - **`redis-py` carries no upper pin** in `pyproject.toml` — just a lower
-  bound (`redis[hiredis]>=5.3.1`). The effective ceiling comes from
-  `kombu[redis]` (Celery's transport layer), which declares
-  `redis >=4.5.2,!=4.5.5,!=5.0.2,<6.5`; the resolver currently lands on
-  **redis-py 6.4.0**.
+  bound. The effective ceiling comes from `kombu[redis]` (Celery's
+  transport layer); the resolver currently lands on **redis-py 8.x**.
   > [!NOTE]
   > The client library version and the Redis **server** version are
-  > independent. redis-py 5.x and 6.x both talk to a Redis 8.x server —
-  > do not try to "match" them.
-- **`openrouter` (the AI provider SDK) pins this project's `pydantic`
-  floor** — every 1.x release (the SDK's current, "stable as of v1.0"
-  line) declares `pydantic>=2.11.2,<2.13`, so `uv.lock` currently resolves
-  `pydantic` to 2.12.x rather than the newest 2.13+. Not a feature
-  constraint of this app's own code; revisit once a future `openrouter`
-  release lifts that upper pydantic bound. See `OpenRouterClient` for the
-  other 0.x→1.x shape changes this upgrade needed (`models.list_async`'s
-  response nesting/pagination/optionality — `chat.send_async` was
-  unaffected).
+  > independent — do not try to "match" them.
+- **`openrouter` 1.3.76+ no longer caps `pydantic`** (earlier 1.x releases
+  required `<2.13`), so the lock is on pydantic 2.14 — which Python 3.15
+  needs anyway, for `pydantic-core` wheels built for it.
+- **`anthropic`, `openai` and `google-genai` build on `httpx2`**, a
+  separate package from the plain `httpx` the rest of the app (and
+  `openrouter`) uses. `google-genai` 3 defaults to the `v1` API; the
+  Gemini client pins `v1beta` explicitly, the API it was written against.
 - Versions in `pyproject.toml` are lower bounds (`>=`); exact, reproducible
   versions come from the committed `uv.lock`.
-- Docker images for stateful services (`postgres:18.6`, `redis:8.10.1`,
-  `caddy:2.11.4`) are pinned to an exact patch version, bumped deliberately
+- Docker images for stateful services (`postgres:18.6`, `redis:8.10.2`,
+  `caddy:2.11.9`) are pinned to an exact patch version, bumped deliberately
   — see [Installation](Installation#updating).
 
 ### Server-rendered + htmx, not a SPA

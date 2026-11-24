@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/sparkycz1/ucc/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sparkycz1/ucc?label=release&color=006fff"></a>
-  <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white">
+  <img alt="Python 3.15" src="https://img.shields.io/badge/python-3.15-3776AB?logo=python&logoColor=white">
   <img alt="Docker Compose" src="https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker&logoColor=white">
   <img alt="Languages" src="https://img.shields.io/badge/UI-English%20%C2%B7%20%C4%8Ce%C5%A1tina-6f42c1">
   <a href="https://github.com/sparkycz1/ucc/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue"></a>

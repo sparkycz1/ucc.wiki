@@ -3,7 +3,7 @@
 
 *One `docker compose up`, then add your first Fabric.*
 
-ucc ships as a Docker Compose stack: PostgreSQL 18.6, Redis 8.10.1,
+ucc ships as a Docker Compose stack: PostgreSQL 18.6, Redis 8.10.2,
 the web app, a **Celery worker**, a **Celery Beat scheduler**, and an
 optional Caddy reverse proxy.
 
@@ -286,7 +286,7 @@ Either way, `migrate` re-runs on every `up`, applying new migrations
 before `web`/`worker`/`beat` start — no separate migration step.
 
 Postgres/Redis/Caddy are pinned to exact versions
-(`postgres:18.6`/`redis:8.10.1`/`caddy:2.11.4`) — an upgrade never
+(`postgres:18.6`/`redis:8.10.2`/`caddy:2.11.9`) — an upgrade never
 silently bumps them. Bumping one is its own deliberate, tested, committed step.
 
 ## Stopping / starting the stack
