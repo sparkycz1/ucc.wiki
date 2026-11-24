@@ -1,0 +1,96 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sparkycz1/ucc/main/app/web/static/img/favicon.svg" alt="ucc" width="96">
+</p>
+
+<h1 align="center">ucc — UniFi Control Center</h1>
+<p align="center"><b>UniFi updates across every console and site — only once the community says the release is safe.</b></p>
+
+<p align="center">
+  <a href="https://github.com/sparkycz1/ucc/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sparkycz1/ucc?label=release&color=006fff"></a>
+  <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white">
+  <img alt="Docker Compose" src="https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker&logoColor=white">
+  <img alt="Languages" src="https://img.shields.io/badge/UI-English%20%C2%B7%20%C4%8Ce%C5%A1tina-6f42c1">
+  <a href="https://github.com/sparkycz1/ucc/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue"></a>
+</p>
+
+ucc is a self-hosted web app for keeping many UniFi consoles and sites up
+to date. Add a **Fabric** — a UniFi Site Manager API key — and ucc shows
+every console behind it with its UniFi OS and application versions
+(Network, Protect, …), every site, and every device's firmware, with
+what update is available.
+
+> [!TIP]
+> **New here?** [🚀 Install it](Installation) (one script, about five
+> minutes), [add your first Fabric](Installation#-5-add-your-first-fabric),
+> then come back to this page for the map.
+
+## 💡 Why ucc
+
+| | |
+|---|---|
+| 🧵 **Every Fabric in one place** | One Site Manager API key per Fabric; consoles, apps, sites and devices synced every 15 minutes, on demand, or on a cron schedule. |
+| 🧠 **AI-gated updates** *(next phase)* | Each release is rated 1–5 from community.ui.com and Reddit reports; updates run only when the rating is within the level you accept, otherwise they stop and notify. See the [roadmap](UniFi-Integration#roadmap-ai-gated-updates). |
+| 🛡️ **Safe by default** | API keys validated on entry, encrypted with AES-256-GCM, never shown again; a strict Content Security Policy; every change lands in a hash-chained audit log. |
+| 👥 **Built for a team** | Custom roles, per-account Fabric scope, LDAP, OIDC, TOTP and passkeys. |
+| 🔌 **Nothing to open** | ucc only talks to `api.ui.com`. No VPN, port forward or agent on your sites. |
+| 🌍 **Your language** | Every page in English and Czech; a new language is one JSON file. |
+
+## 🗺️ The map
+
+```mermaid
+flowchart LR
+    App(("📡 ucc"))
+    App --> Dash["📊 Dashboard"]
+    App --> F["🧵 Fabrics"]
+    App --> Sched["⏱️ Scheduling"]
+    App --> AI["🧠 AI assistant"]
+    App --> N["🔔 Notifications"]
+    App --> Audit["📝 Audit log"]
+    App --> Set["⚙️ Settings"]
+    F --> F1["Consoles · UniFi OS · Apps<br/>Sites · Devices · Firmware"]
+
+    classDef hub fill:#1b2430,stroke:#006fff,stroke-width:2px,color:#fff
+    classDef leaf fill:#006fff,stroke:#1b2430,stroke-width:1px,color:#fff
+    classDef sub fill:#f4f4f4,stroke:#1b2430,color:#1b2430
+    class App hub
+    class Dash,F,Sched,AI,N,Audit,Set leaf
+    class F1 sub
+```
+
+| Page | What it does |
+|---|---|
+| 📊 **Dashboard** | Fabric, console and device counts; how many have an update pending or are offline; Fabrics whose sync fails; upcoming schedules; recent audit activity. |
+| 🧵 **Fabrics** | Add a Site Manager API key; browse every console's UniFi OS and app versions and every device's firmware with the available update; **Sync now**; live refresh after each sync. → [UniFi Integration](UniFi-Integration) |
+| ⏱️ **Scheduling** | Cron an action against a site, a Fabric or all Fabrics, with run history. Today: inventory sync. Next: AI-gated updates. |
+| 🧠 **AI assistant** | Ask about your inventory in plain language (5 provider choices). Read-only, scoped to your Fabrics. → [AI Assistant](AI-Assistant) |
+| 🔔 **Notifications** | Rules by event (sync failed, release assessed, update blocked/succeeded/failed), recipients (users/roles) and Fabric, by email or webhook. → [Notifications](Notifications) |
+| 📝 **Audit log** | Who did what and when — hash-chained, exportable, optionally forwarded to syslog/SIEM. → [Audit Log](Audit-Log) |
+| 👤 **Users & Roles** | RBAC matrix, per-account Fabric scope, temporary grants, impersonation, SSO. → [Authentication & RBAC](Authentication-RBAC) |
+| ⚙️ **Settings** | Inventory sync interval, retention, LDAP/OIDC/syslog/SMTP, AI providers and token limits. |
+
+> [!NOTE]
+> Three processes, one Redis: **web** (FastAPI), **worker** (Celery — every
+> Site Manager call and AI job), **beat** (the one and only scheduler —
+> never scale it past 1 replica). See [Architecture](Architecture#background-tasks-celery-and-celery-beat).
+
+## 📚 Read next
+
+| Page | For when you need to... |
+|---|---|
+| [🚀 Installation](Installation) | Stand it up — Docker, reverse proxy, env vars, backups, updating |
+| [📏 Host Requirements](Host-Requirements) | Size the server ucc runs on |
+| [📡 UniFi Integration](UniFi-Integration) | Fabrics, the inventory sync, the connector proxy, the update roadmap |
+| [🔐 Authentication & RBAC](Authentication-RBAC) | Logins, sessions, roles/permissions, Fabric scope, 2FA |
+| [🔔 Notifications](Notifications) | Rules, role-based targeting, templates, every placeholder |
+| [📝 Audit Log](Audit-Log) | Hash-chain integrity, retention, export, SIEM forwarding |
+| [🧠 AI Assistant](AI-Assistant) | Wire up the chat assistant and understand its guardrails |
+| [🏗️ Architecture](Architecture) | Why it's built this way: stack, layout, security essentials |
+| [🛠️ Development](Development) | Run the tests, add a feature, ship a migration |
+
+ucc only ever speaks plain HTTP (port `8080`) — put TLS in front of it:
+[Caddy](Reverse-Proxy-Caddy) (bundled, automatic HTTPS) ·
+[nginx](Reverse-Proxy-Nginx) · [Traefik](Reverse-Proxy-Traefik).
+
+ucc is forked from [debcontrol](https://github.com/sparkycz1/debcontrol)
+and shares its stack, auth, RBAC, audit, AI providers, scheduling and
+notifications.
