@@ -16,7 +16,7 @@ Office?"* — and a third-party model looks it up for you.
 
 The same provider configuration powers the **release assessments**
 (rating each UniFi version 1–5 from community.ui.com, Reddit and web
-reports): pick the model in Settings → Releases. They count toward the
+reports): pick the model in Settings → Assessments. They count toward the
 same token limits — see
 [UniFi Integration → Release assessment](UniFi-Integration#release-assessment-and-gostop).
 
@@ -99,6 +99,15 @@ equivalent page needs**, checked against **the same user**:
 |---|---|---|
 | `list_fabrics` | `fabric.view` | the Fabrics list |
 | `list_devices` | `fabric.view` | a Fabric's inventory (optionally only devices with an update available) |
+| `list_release_ratings` | `fabric.view` | the Releases and Assessments pages: every catalogued or pending release with its rating, reason and GO/STOP counts (optionally one product) |
+| `get_release_rating` | `fabric.view` | a release's page: level, reason, summary, issues, source links, manual decisions, the account's consoles/devices it's pending on |
+| `read_release_reports` | `fabric.view` | reads community.ui.com (and Reddit / web search when configured) live for **any** version, so the assistant can judge one ucc hasn't rated — raw reports with links, bounded to 14 000 characters, nothing stored |
+
+Ask it, say, *"What do you think of Protect 7.3.74 — is it safe, what's
+broken?"*: it answers from ucc's stored rating (level, reason, problems,
+links), and when there is none it reads the reports live and says the
+judgement is its own, not a stored rating. It can't change a rating; a
+person with `release.manage` can, on the release's page.
 
 Never a privilege-escalation path — it can't see anything you couldn't
 already open yourself.

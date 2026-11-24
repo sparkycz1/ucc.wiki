@@ -180,7 +180,7 @@ It only ever redirects to `https://community.ui.com/`.
    - **web search** — SearXNG (self-hosted, JSON output enabled) or the
      Brave Search API; titles and snippets only, community.ui.com and
      reddit.com results dropped.
-3. One chat turn to the model chosen in Settings → Releases, through the
+3. One chat turn to the model chosen in Settings → Assessments, through the
    same provider layer as the [AI assistant](AI-Assistant) (Anthropic,
    OpenAI, OpenAI-compatible, OpenRouter, Gemini), with no tools. The
    prompt is bounded (60 000 characters, highest-scored reports first)
@@ -235,7 +235,24 @@ withdrawing that, asking for a re-assessment — is audit-logged
 `release.allow.revoke`, `release.assess.request`); the unattended
 discovery and assessments are not.
 
-### Settings → Releases
+### The Releases catalogue
+
+`/releases` lists every UniFi application in
+`app.releases.products.APP_TITLES` (Network, Protect, Access, Talk,
+Connect, InnerSpace, Drive — Identity Enterprise has no release posts)
+with its newest three versions on community.ui.com, any stage. Beat's
+`refresh_release_catalog` (every 6 hours, and shortly after Beat starts)
+reads one release search per application, upserts the posts as `Release`
+rows (kind `app`) and queues each never-rated one for assessment, so the
+catalogue is rated whether or not anything synced runs it; the daily
+re-assessment includes it. Each row shows the stage, the publish date, the
+rating with its reason, the source links, and how many consoles in the
+viewer's Fabrics run that version.
+
+`/assessments` is the list that was `/releases` before 0.2.2: every
+release with a pending update in the viewer's Fabrics.
+
+### Settings → Assessments
 
 | Setting | Default | |
 |---|---|---|
