@@ -184,8 +184,11 @@ It only ever redirects to `https://community.ui.com/`.
    same provider layer as the [AI assistant](AI-Assistant) (Anthropic,
    OpenAI, OpenAI-compatible, OpenRouter, Gemini), with no tools. The
    prompt is bounded (60 000 characters, highest-scored reports first)
-   and the answer must be one JSON object: `risk_level` 1–5, a summary,
-   up to 8 issues. Usage counts toward the AI token limits (checked
+   and the answer must be one JSON object: `risk_level` 1–5, a `reason`
+   of a few words ("STP broken, cameras flicker" — shown in lists), a
+   summary, up to 8 issues. The model writes them in the instance's
+   `DEFAULT_LANGUAGE` (English or Czech). Ratings made before 0.2.1 have
+   no reason; their first issue titles are shown instead until re-rated. Usage counts toward the AI token limits (checked
    before the call), and is recorded with no user.
 4. The rating, summary, issues, the source links and the model are stored
    on the `Release`. `release.assessed` fires; for every Fabric with a
