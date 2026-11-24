@@ -93,10 +93,10 @@ Today:
 | Event | Fires when | Fabric-scoped? |
 |---|---|---|
 | `fabric.sync_failed` | An inventory sync of a Fabric fails (revoked key, Site Manager unreachable), **having previously succeeded** — fired on the healthy-to-failing transition only, never on every sweep that confirms the same failure. See `app.tasks.jobs._sync_fabric`. | Yes |
-| `release.assessed` | An AI release assessment finishes. *(Next phase — defined, not fired yet.)* | No |
-| `update.blocked` | An update was stopped because the version's AI risk level is above the acceptable level; someone with `update.override` can allow it by hand. *(Next phase.)* | Yes |
-| `update.succeeded` | An update finished successfully. *(Next phase.)* | Yes |
-| `update.failed` | An update failed. *(Next phase.)* | Yes |
+| `release.assessed` | An AI release assessment finishes (a new release, or a re-assessment). Global, not tied to a Fabric. See `app.tasks.release_jobs._assess_release`. Placeholders: `{product}`, `{version}`, `{risk_level}`, `{details}` (the AI's summary). | No |
+| `update.blocked` | A pending update's recommendation **turns** STOP: its release's risk level is above the Fabric's acceptable level. Fired once per Fabric on the transition, not on every re-assessment that confirms it. Someone with `update.override` can allow the release. Placeholders: `{target_name}`, `{version}`, `{risk_level}`, `{max_risk_level}`, `{details}`. | Yes |
+| `update.succeeded` | *Reserved* — ucc can't run updates, so this never fires. | Yes |
+| `update.failed` | *Reserved* — never fires, as above. | Yes |
 
 **Adding another event is a three-step recipe**, documented on
 `NotificationEventType`'s own docstring in code:

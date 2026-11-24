@@ -13,7 +13,7 @@ the app grows:
 
 | Page | Covers |
 |---|---|
-| [📡 UniFi Integration](UniFi-Integration) | Fabrics, API key handling, the inventory sync, the connector proxy, the AI-gated update roadmap |
+| [📡 UniFi Integration](UniFi-Integration) | Fabrics, API key handling, the inventory sync, the connector proxy, release assessment and GO/STOP |
 | [🔐 Authentication & RBAC](Authentication-RBAC) | Logins (local/LDAP/OIDC), sessions, roles/permissions, temporary grants, Fabric scoping, TOTP/WebAuthn, per-user UI language |
 | [📝 Audit Log](Audit-Log) | Who/what/outcome/when, hash-chain integrity, retention, CSV/JSON export, syslog/SIEM forwarding |
 | [🔔 Notifications](Notifications) | Rules (event/recipients/Fabric scope), role-based targeting, templates & placeholders, per-recipient locale, email/webhook delivery |
@@ -26,11 +26,12 @@ the app grows:
 | Language | Python 3.15.2 | base image pinned by digest as well as tag |
 | Web framework | FastAPI | async; the OpenAPI/Swagger endpoints are disabled — no REST API |
 | Templates / UI | Jinja2 + [htmx](https://htmx.org) (vendored locally) | no SPA build, no CDN |
-| Database | PostgreSQL 18.6 | via `asyncpg` + SQLAlchemy 2.1 (async); image pinned to an exact patch |
+| Database | PostgreSQL 18.7 | via `asyncpg` + SQLAlchemy 2.1 (async); image pinned to an exact patch |
 | Migrations | Alembic | async engine |
-| Task queue / broker | Redis 8.10.2 | **broker _and_ result backend** for [Celery](https://docs.celeryq.dev/); also backs the login rate limiter and the live-update pub/sub; image pinned to an exact patch |
+| Task queue / broker | Redis 8.12.0 | **broker _and_ result backend** for [Celery](https://docs.celeryq.dev/); also backs the login rate limiter and the live-update pub/sub; image pinned to an exact patch |
 | Background tasks | [Celery](https://docs.celeryq.dev/) + Celery Beat | one `worker` process pool, exactly one `beat` scheduler — see [Background tasks](#background-tasks-celery-and-celery-beat) |
-| UniFi API client | [`httpx`](https://www.python-httpx.org/) | async calls to UniFi Site Manager (`api.ui.com`) — `app/unifi/client.py`, the only place that talks to UniFi |
+| UniFi API client | [`httpx`](https://www.python-httpx.org/) | async calls to UniFi Site Manager (`api.ui.com`) — `app/unifi/client.py`, the only place that talks to Site Manager |
+| Release sources | [`httpx`](https://www.python-httpx.org/) | community.ui.com (anonymous GraphQL), Reddit (app OAuth), SearXNG / Brave Search — `app/releases/sources/`, read-only, every reply parsed defensively and fuzzed |
 | Cron scheduling | [`croniter`](https://github.com/kiorky/croniter) | parses standard 5-field cron expressions for Scheduling |
 | Auth: passwords | [`argon2-cffi`](https://github.com/hynek/argon2-cffi) | argon2id hashing for local accounts |
 | Auth: LDAP | [`ldap3`](https://github.com/cannatag/ldap3) | pure Python, no system libldap headers needed |
@@ -84,7 +85,7 @@ an API key when a Fabric is added or its key replaced; every sync runs in
   Gemini client pins `v1beta` explicitly, the API it was written against.
 - Versions in `pyproject.toml` are lower bounds (`>=`); exact, reproducible
   versions come from the committed `uv.lock`.
-- Docker images for stateful services (`postgres:18.6`, `redis:8.10.2`,
+- Docker images for stateful services (`postgres:18.7`, `redis:8.12.0`,
   `caddy:2.11.9`) are pinned to an exact patch version, bumped deliberately
   — see [Installation](Installation#updating).
 
@@ -122,9 +123,9 @@ All background work runs on **Celery**, with the existing Redis instance
 
 | Kind | Examples | Triggered by |
 |---|---|---|
-| **Periodic sweep** | `sync_all_fabrics` → one `sync_fabric` per enabled Fabric | Celery **Beat**, on a `timedelta` read from Settings at Beat start |
+| **Periodic sweep** | `sync_all_fabrics` → one `sync_fabric` per enabled Fabric (each successful sync then enqueues `discover_releases` → one `assess_release` per new release) | Celery **Beat**, on a `timedelta` read from Settings at Beat start |
 | **Scheduler tick** | `run_due_scheduled_tasks` (every minute) | Celery **Beat**, `crontab()` |
-| **Daily housekeeping** | audit-log purge, notification-log purge | Celery **Beat**, `crontab()` |
+| **Daily housekeeping** | audit-log purge, notification-log purge, `reassess_releases` (re-rate young releases with pending updates) | Celery **Beat**, `crontab()` |
 | **One-off** | a Fabric's "Sync now", a scheduled task's action, an AI chat turn | a route or another task calling `some_task.delay(...)` |
 
 Two Compose services back this: **`worker`** (executes tasks; safe to
@@ -233,6 +234,9 @@ app/
   scheduling/   cron-scheduled actions: registry, cron parsing, scheduler jobs
   services/     logic shared between manual routes and the scheduler
   unifi/        Site Manager API client + the inventory sync
+  releases/     release assessment: pending updates and GO/STOP verdicts,
+                community.ui.com / Reddit / web sources, the AI rating —
+                see UniFi-Integration
   tasks/        Celery app (beat schedule, fork-safety hook) + task bodies
   web/          FastAPI routers, Jinja2 templates, static files
 alembic/        DB migrations

@@ -8,7 +8,7 @@
 - 🔒 Reverse proxy: [Caddy](Reverse-Proxy-Caddy) · [nginx](Reverse-Proxy-Nginx) · [Traefik](Reverse-Proxy-Traefik)
 
 **Run it**
-- 📡 [UniFi Integration](UniFi-Integration) - Fabrics, sync, connector proxy, roadmap
+- 📡 [UniFi Integration](UniFi-Integration) - Fabrics, sync, connector proxy, releases
 
 **Know what happened**
 - 🔔 [Notifications](Notifications) - rules, channels, templates

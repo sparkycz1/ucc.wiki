@@ -68,7 +68,9 @@ injected session.
 
 Untrusted input — Site Manager replies, redirect targets (`next=`), emails,
 pasted YAML, cron expressions, the scheduling target value, the Fabric
-form — has a fuzz target in
+form, and the release-assessment readers (community.ui.com, Reddit and web
+search replies, the AI model's answer, version strings and titles) — has a
+fuzz target in
 [`fuzz/targets.py`](https://github.com/sparkycz1/ucc/blob/main/fuzz/targets.py).
 Each feeds raw bytes to one parser or guard and checks its contract: a
 parser never raises on input shaped like what it expects, a guard refuses

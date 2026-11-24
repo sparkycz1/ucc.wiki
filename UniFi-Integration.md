@@ -1,7 +1,7 @@
 # 📡 UniFi Integration
 
-How ucc talks to UniFi, what it stores, and where the AI-gated update
-flow is heading.
+How ucc talks to UniFi, what it stores, and how it rates every pending
+update GO or STOP.
 
 ## Fabrics
 
@@ -27,9 +27,12 @@ stored one.
 |---|---|
 | `fabric.view` | List and open Fabrics (within the account's Fabric scope), request an immediate sync |
 | `fabric.manage` | Add, edit (incl. replacing the key), disable, delete Fabrics |
-| `update.run` | Run an update, manually or via a scheduled task *(reserved — next phase)* |
-| `update.override` | Allow an update the AI-assessment policy blocked *(reserved — next phase)* |
-| `release.manage` | Re-run an AI assessment, set a manual score, edit the acceptable level *(reserved — next phase)* |
+| `release.manage` | Ask for a re-assessment, set or clear a manual risk level, create a "Re-assess releases" scheduled task |
+| `update.override` | Allow a release whatever its risk level (every pending update to it becomes GO), or withdraw that |
+| `update.run` | *Reserved* — ucc can't run updates (see [the connector proxy](#the-connector-proxy)) |
+
+The acceptable risk level is edited with `settings.manage` (global, Settings →
+Releases) or `fabric.manage` (per Fabric, its edit page).
 
 ## Inventory sync
 
@@ -60,7 +63,11 @@ transition from healthy to failing is audit-logged (`fabric.sync`), so a
 revoked key doesn't write one audit entry per sweep forever.
 
 An offline device can report `firmwareStatus: updateAvailable` with no
-version at all; ucc still counts and shows it as "update available".
+version at all; ucc still counts and shows it as "update available" (and
+can't rate it — there's no version to rate).
+
+A successful sync enqueues `app.tasks.release_jobs.discover_releases` for
+the Fabric — see [Release assessment](#release-assessment-and-gostop).
 
 ### UniFi's own automatic updates
 
@@ -77,7 +84,7 @@ Parsing is deliberately tolerant (`app/unifi/client.py`): Ubiquiti's own
 spec says payload shapes vary by UniFi Network version, so unknown fields
 are ignored and missing ones become `NULL`.
 
-## The connector proxy — and the open question
+## The connector proxy
 
 Site Manager API keys are documented as **read-only**. Updates therefore
 can't go through the documented API. The candidate path is the **cloud
@@ -92,11 +99,12 @@ account (21 consoles, UniFi OS 6.0, Network 11.0) found:
 | Network Integration API (`/proxy/network/integration/v1/…`, with or without the `proxy/` prefix) | ✅ reads work |
 | Legacy Network API (`/proxy/network/api/s/<site>/stat/device`, `stat/sysinfo`, `self/sites`) | ✅ reads work |
 | UniFi OS (`/api/firmware/update`, `/api/system`, `/api/controllers`) | ❌ **403** — no UniFi OS or application updates through ucc |
-| Device firmware upgrade (legacy `cmd/devmgr` `upgrade`) | ⏳ not tested yet (no device needed one) |
+| Protect Integration API (`/proxy/protect/integration/v1/…`) | ❌ **403** ("user is not the owner of this host") |
+| Device firmware upgrade (legacy `cmd/devmgr` `upgrade`) | ⏳ not tested (Network devices only, unofficial) |
 
-So UniFi OS and application updates can only ever get ucc's GO/STOP
-recommendation; whether ucc can run *device* firmware upgrades itself
-depends on the pending write test.
+Site Manager's own documentation has no endpoint that starts an update.
+So ucc **recommends** (GO/STOP) and never updates anything; updates are run
+in UniFi.
 
 `scripts/probe_connector.py` answers this against a real key. It is
 stdlib-only and read-only by default; the only write it can do is one
@@ -114,27 +122,121 @@ UNIFI_API_KEY=... python3 scripts/probe_connector.py --host <hostId> \
 `SiteManagerClient.connector()` is the client-side hook for whatever the
 probe shows works.
 
-## Roadmap: AI-gated updates
+## Release assessment and GO/STOP
 
-Not built yet. The design agreed so far:
+`app/releases/`, `app/tasks/release_jobs.py`, `app/web/routes/releases.py`.
 
-1. **Release assessment.** For each version seen in the inventory (UniFi
-   OS per console model, each application, each device model's firmware),
-   an AI job reads the official community.ui.com release thread and its
-   comments plus r/Ubiquiti and r/UNIFI, and rates the version **1–5**
-   (1 = stable … 5 = broken) with a written reason and links to the posts
-   it relied on. Versions are re-assessed over time, because complaints
-   arrive after the release. Uses the AI providers already configured on
-   Settings → AI; the `release.assessed` notification event already exists.
-2. **Acceptable level.** One global maximum risk level, overridable per
-   Fabric, per site and per device type.
-3. **Updates.** A manual button and a cron-scheduled action share one code
-   path (the debcontrol "one action, three callers" rule, minus the REST
-   API). If the version's level is within the acceptable level, the update
-   runs. Otherwise it **stops**, fires `update.blocked` (with the AI's
-   reason), and waits. Someone with `update.override` can allow it by
-   hand, which is audit-logged. Results fire `update.succeeded` /
-   `update.failed`.
-4. **Execution** goes through the connector proxy, as far as the probe shows
-   it is possible. Anything the proxy can't do stays read-only, with a
-   GO/STOP recommendation instead.
+### What is a pending update
+
+`app.releases.verdicts.update_targets` lists, for every synced console and
+device, what it could move to:
+
+| Kind | Product (identifies the release) | Target version |
+|---|---|---|
+| UniFi OS (`os`) | the console model (`UNVR`, `UDM-Pro`, `UDRULT`, …) — UniFi OS ships per family | `firmwareUpdate.latestAvailableVersion` |
+| Application (`app`) | Site Manager's key (`network`, `protect`, `innerspace`, …) | the controller's `updateAvailable` |
+| Firmware (`firmware`) | the device model (`G5 Flex`, `US48PRO`, …) | the device's `updateAvailable` |
+
+When Site Manager offers nothing, the **newest public release on the same
+line** on community.ui.com is used instead (shown as "newest public"):
+UniFi rolls releases out gradually, so a console can report "up to date"
+for days after a release is out. That lookup is cached in `LatestRelease`
+(per kind, product and *installed* version) for 6 hours, at most 40 per
+discovery run. For firmware the line is the exact title of the community
+post for the installed version (switches and APs have several firmware
+lines), and without that post no guess is made.
+
+Versions are compared in their three-part form
+(`app.releases.versions.normalize_version`): a camera's
+`UVC.SAV530q.v5.5.45.67.0dda191…` is `5.5.45`, a switch's `7.6.11.17272`
+is `7.6.11`.
+
+Every installed and target version on the Fabric page links to
+`/releases/notes`, which redirects to the community.ui.com post (a stored
+match, else a live search, else community.ui.com's own release search).
+It only ever redirects to `https://community.ui.com/`.
+
+### Discovery and assessment
+
+1. After each successful sync, `discover_releases(fabric_id)` refreshes the
+   `LatestRelease` cache, creates a `Release` row (kind, product, version)
+   for every pending update that has none, and — when a model is configured
+   — enqueues one `assess_release` per release never rated.
+   `Release.assessment_queued_at` keeps several Fabrics that discover the
+   same release at once from rating it several times (and an assessment
+   that keeps failing to one retry an hour).
+2. `assess_release(release_id)` gathers evidence
+   (`app.releases.service.gather_evidence`), each source optional except
+   the first and each failure noted, never fatal:
+   - **community.ui.com** — anonymous, through the GraphQL endpoint the
+     site itself uses (`https://community.svc.ui.com/`; undocumented, so
+     read defensively): the release post (notes, important notes, known
+     issues, bug fixes), its 40 highest-scored comments, and forum
+     questions mentioning the version;
+   - **Reddit** — r/Ubiquiti and r/UNIFI posts mentioning the version and
+     the top comments of the busiest ones. Reddit refuses anonymous API
+     calls, so this needs a free "script" app's client id and secret
+     (reddit.com/prefs/apps; application-only OAuth, no account access);
+   - **web search** — SearXNG (self-hosted, JSON output enabled) or the
+     Brave Search API; titles and snippets only, community.ui.com and
+     reddit.com results dropped.
+3. One chat turn to the model chosen in Settings → Releases, through the
+   same provider layer as the [AI assistant](AI-Assistant) (Anthropic,
+   OpenAI, OpenAI-compatible, OpenRouter, Gemini), with no tools. The
+   prompt is bounded (60 000 characters, highest-scored reports first)
+   and the answer must be one JSON object: `risk_level` 1–5, a summary,
+   up to 8 issues. Usage counts toward the AI token limits (checked
+   before the call), and is recorded with no user.
+4. The rating, summary, issues, the source links and the model are stored
+   on the `Release`. `release.assessed` fires; for every Fabric with a
+   pending update to it whose verdict *turns* STOP, `update.blocked` fires.
+   The Fabric page and Releases page refresh live (`live-updates`).
+
+| Level | Meaning |
+|---|---|
+| 1 | stable — no meaningful problem reports |
+| 2 | minor — isolated, setup-specific reports; fine for most sites |
+| 3 | caution — real problems for some setups; test on one site first |
+| 4 | high — widespread serious problems; avoid unless it fixes what you need |
+| 5 | broken — bricked devices, data loss, pulled release |
+
+A release only days old with little feedback, or an EA/RC release, is at
+least 2. Ratings made early rest on little feedback, so Beat's daily
+`reassess_releases` (05:10 UTC) re-rates every release that still has a
+pending update, was rated over a day ago and is under 30 days old — except
+those a person rated or allowed. The **Re-assess releases** scheduled
+action (needs `release.manage`) does the same for a site, a Fabric or all
+Fabrics on any cron.
+
+Forum posts are untrusted text: the system prompt says to treat them as
+data, the model has no tools, and its only output is validated JSON that
+is rendered escaped. A post can at worst skew one rating — which is why a
+person can always override it.
+
+### The verdict
+
+`app.releases.verdicts.verdict_for`:
+
+- **GO** — the release was allowed by hand (`update.override`), or its risk
+  level (a manual one if set, else the AI's) is ≤ the acceptable level;
+- **STOP** — above it;
+- **not rated yet** — no rating (queued, failed, or no model configured);
+- no verdict — Site Manager says there's an update but not to which
+  version, or the device has no model.
+
+The acceptable level is `Fabric.max_acceptable_risk_level` when the Fabric
+sets one, else `AppSettings.max_acceptable_risk_level` (default 2). Every
+manual decision — a manual level, clearing it, allowing a release,
+withdrawing that, asking for a re-assessment — is audit-logged
+(`release.risk.set`, `release.risk.clear`, `release.allow`,
+`release.allow.revoke`, `release.assess.request`); the unattended
+discovery and assessments are not.
+
+### Settings → Releases
+
+| Setting | Default | |
+|---|---|---|
+| Acceptable risk level | 2 | Above it, STOP. Per-Fabric override on the Fabric's edit page. |
+| AI model | off | Any enabled model from Settings → AI. Off = releases are listed but not rated. |
+| Reddit app client id / secret | empty | Empty = Reddit is skipped. The secret is encrypted and write-only. |
+| Web search | off | SearXNG (its URL) or Brave Search (an API key, encrypted, write-only). |

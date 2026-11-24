@@ -28,8 +28,8 @@ what update is available.
 
 | | |
 |---|---|
-| 🧵 **Every Fabric in one place** | One Site Manager API key per Fabric; consoles, apps, sites and devices synced every 15 minutes, on demand, or on a cron schedule. |
-| 🧠 **AI-gated updates** *(next phase)* | Each release is rated 1–5 from community.ui.com and Reddit reports; updates run only when the rating is within the level you accept, otherwise they stop and notify. See the [roadmap](UniFi-Integration#roadmap-ai-gated-updates). |
+| 🧵 **Every Fabric in one place** | One Site Manager API key per Fabric; consoles, apps, sites and devices synced every 15 minutes, on demand, or on a cron schedule — each with the version it can update to and a link to its release notes. |
+| 🧠 **Releases** | Every release a pending update leads to — UniFi OS, applications, device firmware — rated 1 (stable) … 5 (broken) by AI from community.ui.com (notes, comments, forum questions), Reddit and web search, with the issues found and links. GO within the acceptable level (global or per Fabric), STOP above it; a person can set the level by hand or allow a release, all audit-logged. ucc recommends, it never updates. [UniFi Integration](UniFi-Integration#release-assessment-and-gostop) |
 | 🛡️ **Safe by default** | API keys validated on entry, encrypted with AES-256-GCM, never shown again; a strict Content Security Policy; every change lands in a hash-chained audit log. |
 | 👥 **Built for a team** | Custom roles, per-account Fabric scope, LDAP, OIDC, TOTP and passkeys. |
 | 🔌 **Nothing to open** | ucc only talks to `api.ui.com`. No VPN, port forward or agent on your sites. |
@@ -60,7 +60,8 @@ flowchart LR
 | Page | What it does |
 |---|---|
 | 📊 **Dashboard** | Fabric, console and device counts; how many have an update pending or are offline; Fabrics whose sync fails; upcoming schedules; recent audit activity. |
-| 🧵 **Fabrics** | Add a Site Manager API key; browse every console's UniFi OS and app versions and every device's firmware with the available update; **Sync now**; live refresh after each sync. → [UniFi Integration](UniFi-Integration) |
+| 🧵 **Fabrics** | Add a Site Manager API key; browse every console's UniFi OS and app versions and every device's firmware with the version it can update to — Site Manager's offer, or the newest public community.ui.com release when the console doesn't offer it yet — and its GO/STOP verdict and risk; every version links to its release notes; per-Fabric acceptable risk level; **Sync now**; live refresh after each sync. → [UniFi Integration](UniFi-Integration) |
+| 🚦 **Releases** | Every release with pending updates (or all of them): rating, stage, how many updates it affects and how many are STOP. A release's page: the AI's summary and issues, the sources, the affected consoles and devices (within your Fabric scope), and — with the right permission — a manual risk level, an allowance, or a re-assessment. → [UniFi Integration](UniFi-Integration#release-assessment-and-gostop) |
 | ⏱️ **Scheduling** | Cron an action against a site, a Fabric or all Fabrics, with run history. Today: inventory sync. Next: AI-gated updates. |
 | 🧠 **AI assistant** | Ask about your inventory in plain language (5 provider choices). Read-only, scoped to your Fabrics. → [AI Assistant](AI-Assistant) |
 | 🔔 **Notifications** | Rules by event (sync failed, release assessed, update blocked/succeeded/failed), recipients (users/roles) and Fabric, by email or webhook. → [Notifications](Notifications) |
@@ -79,7 +80,7 @@ flowchart LR
 |---|---|
 | [🚀 Installation](Installation) | Stand it up — Docker, reverse proxy, env vars, backups, updating |
 | [📏 Host Requirements](Host-Requirements) | Size the server ucc runs on |
-| [📡 UniFi Integration](UniFi-Integration) | Fabrics, the inventory sync, the connector proxy, the update roadmap |
+| [📡 UniFi Integration](UniFi-Integration) | Fabrics, the inventory sync, the connector proxy, release assessment and GO/STOP |
 | [🔐 Authentication & RBAC](Authentication-RBAC) | Logins, sessions, roles/permissions, Fabric scope, 2FA |
 | [🔔 Notifications](Notifications) | Rules, role-based targeting, templates, every placeholder |
 | [📝 Audit Log](Audit-Log) | Hash-chain integrity, retention, export, SIEM forwarding |

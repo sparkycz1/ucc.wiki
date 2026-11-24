@@ -83,9 +83,9 @@ Resource-grained, not per-object:
 |---|---|
 | `fabric.view` | List and open Fabrics and everything synced under them; request an immediate sync |
 | `fabric.manage` | Add, edit (incl. replacing the API key), disable and delete Fabrics |
-| `update.run` | Run an update, manually or via a scheduled task *(next phase)* |
-| `update.override` | Allow an update the AI-assessment policy blocked *(next phase)* |
-| `release.manage` | Re-run an AI assessment, set a manual score, edit the acceptable level *(next phase)* |
+| `update.run` | *Reserved* — ucc can't run updates (Site Manager has no endpoint for it) |
+| `update.override` | Allow a release whatever its AI risk level (its pending updates become GO), or withdraw that |
+| `release.manage` | Ask for a re-assessment, set or clear a manual risk level, schedule "Re-assess releases" |
 | `ai.access` | Reach the AI assistant at all (each tool is still gated separately) |
 | `scheduling.view` / `.manage` | See / create, edit and run scheduled tasks |
 | `notification.view` / `.manage` | See / edit notification rules and templates |
