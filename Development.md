@@ -64,6 +64,33 @@ username=..., password=...)` for tests that need to exercise the actual
 `/login` form with a real, known password, rather than skip straight to an
 injected session.
 
+## 🎲 Fuzzing
+
+Untrusted input — Site Manager replies, redirect targets (`next=`), emails,
+pasted YAML, cron expressions, the scheduling target value, the Fabric
+form — has a fuzz target in
+[`fuzz/targets.py`](https://github.com/sparkycz1/ucc/blob/main/fuzz/targets.py).
+Each feeds raw bytes to one parser or guard and checks its contract: a
+parser never raises on input shaped like what it expects, a guard refuses
+with its documented error only, and whatever a security guard lets through
+has the promised property (e.g. `safe_local_path` only ever returns a
+same-site path).
+
+- `tests/test_fuzz_targets.py` runs every target over a seed corpus plus a
+  few hundred deterministic random inputs on every `pytest` run; an input
+  that once crashed a target goes into its `_SEEDS`.
+- [`fuzz.yml`](https://github.com/sparkycz1/ucc/blob/main/.github/workflows/fuzz.yml)
+  runs them coverage-guided with Atheris: 30 s each on a PR, 20 min each
+  weekly. Atheris is Linux-only and has no Python 3.15 wheel yet, so it
+  runs on 3.14:
+
+  ```bash
+  UV_PROJECT_ENVIRONMENT=.venv-fuzz UV_PYTHON=3.14 uv sync --group fuzz
+  UV_PROJECT_ENVIRONMENT=.venv-fuzz UV_PYTHON=3.14 uv run python -m fuzz.run redirect -max_total_time=60
+  ```
+- A new target: add the function to `TARGETS` **and** to the weekly matrix
+  in `fuzz.yml` (a test checks they match).
+
 ## 🧹 Linting and type checking
 
 ```bash

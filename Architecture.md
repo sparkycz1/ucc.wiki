@@ -237,6 +237,7 @@ app/
   web/          FastAPI routers, Jinja2 templates, static files
 alembic/        DB migrations
 tests/          pytest (async, isolated from real infrastructure)
+fuzz/           fuzz targets (Atheris) for untrusted input — see Development
 scripts/        helper scripts (secret generation, first-admin bootstrap,
                 console-only account recovery, one-command upgrade,
                 backup/restore, the connector-proxy probe)
