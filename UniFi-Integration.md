@@ -37,9 +37,9 @@ stored one.
 
 | Site Manager endpoint | Stored as |
 |---|---|
-| `GET /v1/hosts` | `Console` (UniFi OS version + update available) and its `ConsoleApp` rows (Network, Protect, … with versions) |
+| `GET /v1/hosts` | `Console` (UniFi OS version + update available, the console's own firmware, UniFi's auto-update schedule) and its `ConsoleApp` rows — **installed** applications only (Network, Protect, … with versions; Site Manager also lists not-installed ones, which are skipped) |
 | `GET /v1/sites` | `Site` (Site Manager id, legacy short name such as `default`, display name) |
-| `GET /v1/devices` | `Device` (MAC, model, firmware version, update available, online) |
+| `GET /v1/devices` | `Device` (MAC, model, firmware version, update available, Site Manager's `firmwareStatus`, online) |
 
 Every sync is a full replace: rows the API returns are upserted, rows it
 no longer returns are deleted (nothing under a Fabric is ever edited by
@@ -59,6 +59,20 @@ Failures (revoked key, network error) are stored on the Fabric
 transition from healthy to failing is audit-logged (`fabric.sync`), so a
 revoked key doesn't write one audit entry per sweep forever.
 
+An offline device can report `firmwareStatus: updateAvailable` with no
+version at all; ucc still counts and shows it as "update available".
+
+### UniFi's own automatic updates
+
+Every console reports UniFi's own auto-update schedule
+(`reportedState.autoUpdate`, e.g. weekly, day 0, 00:00) and whether it also
+updates applications. **Those updates run on UniFi's side and bypass ucc's
+AI gate.** ucc can't switch them off — UniFi OS endpoints answer 403
+through the connector proxy — so the Fabric page shows a warning on every
+console that has one, and the Dashboard counts them. Turn it off in UniFi
+(the console's settings, or Site Manager's Update Manager) for every
+console ucc should decide for.
+
 Parsing is deliberately tolerant (`app/unifi/client.py`): Ubiquiti's own
 spec says payload shapes vary by UniFi Network version, so unknown fields
 are ignored and missing ones become `NULL`.
@@ -70,13 +84,19 @@ can't go through the documented API. The candidate path is the **cloud
 connector proxy**, `https://api.ui.com/v1/connector/consoles/{hostId}/…`,
 which forwards a request to the console's own local API (console firmware
 ≥ 5.0.3, 100 requests/min per console, 25 s per request, 10 MB response
-limit). What it allows is not documented:
+limit). What it allows is not documented by Ubiquiti; a probe against a real
+account (21 consoles, UniFi OS 6.0, Network 11.0) found:
 
-- reading the local Network Integration API — documented by example;
-- device firmware upgrades through the legacy `cmd/devmgr` endpoint —
-  **unknown**;
-- UniFi OS and application (Network/Protect) updates — **unknown**, and
-  the proxy may only forward `/proxy/…` paths.
+| Through the connector | Result |
+|---|---|
+| Network Integration API (`/proxy/network/integration/v1/…`, with or without the `proxy/` prefix) | ✅ reads work |
+| Legacy Network API (`/proxy/network/api/s/<site>/stat/device`, `stat/sysinfo`, `self/sites`) | ✅ reads work |
+| UniFi OS (`/api/firmware/update`, `/api/system`, `/api/controllers`) | ❌ **403** — no UniFi OS or application updates through ucc |
+| Device firmware upgrade (legacy `cmd/devmgr` `upgrade`) | ⏳ not tested yet (no device needed one) |
+
+So UniFi OS and application updates can only ever get ucc's GO/STOP
+recommendation; whether ucc can run *device* firmware upgrades itself
+depends on the pending write test.
 
 `scripts/probe_connector.py` answers this against a real key. It is
 stdlib-only and read-only by default; the only write it can do is one
