@@ -90,7 +90,7 @@ Resource-grained, not per-object:
 | `scheduling.view` / `.manage` | See / create, edit and run scheduled tasks |
 | `notification.view` / `.manage` | See / edit notification rules and templates |
 | `audit.view` | Read and export the audit log |
-| `settings.view` / `.manage` | See / change Settings (retention, LDAP/OIDC/syslog/SMTP, AI providers) |
+| `settings.view` / `.manage` | See / change Settings (retention, LDAP/OIDC/syslog/SMTP, AI providers); `settings.view` also opens the Status page |
 | `user.manage` | Users, roles and sessions |
 | `user.impersonate` | Sign in as another account |
 
