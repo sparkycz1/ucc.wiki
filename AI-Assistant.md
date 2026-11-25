@@ -101,7 +101,7 @@ equivalent page needs**, checked against **the same user**:
 | `list_fabrics` | `fabric.view` | the Fabrics list |
 | `list_devices` | `fabric.view` | a Fabric's inventory (optionally only devices with an update available) |
 | `list_release_ratings` | `fabric.view` | the Releases and Assessments pages: every catalogued or pending release with its rating, reason and GO/STOP counts (optionally one product) |
-| `get_release_rating` | `fabric.view` | a release's page: level, reason, summary, issues, source links, manual decisions, the account's consoles/devices it's pending on |
+| `get_release_rating` | `fabric.view` | a release's page: level, reason, summary, issues, source links, manual decisions, and per console/device in the account's Fabrics — pending or running it — the level in context and which problems don't apply there |
 | `read_release_reports` | `fabric.view` | reads community.ui.com (and Reddit / web search when configured) live for **any** version, so the assistant can judge one ucc hasn't rated — raw reports with links, bounded to 14 000 characters, nothing stored |
 
 Ask it, say, *"What do you think of Protect 7.3.74 — is it safe, what's

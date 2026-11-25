@@ -138,6 +138,21 @@ Every periodic job is a declarative entry in
 `celery_app.conf.beat_schedule`; no job re-enqueues itself. Beat owns the
 cadence.
 
+#### The Status page: each periodic job's last run
+
+Every Beat task's one-line wrapper runs its coroutine through
+`app.tasks.job_runs.tracked(name, ...)`, which overwrites one `JobRun` row
+per `beat_schedule` key: started, finished, OK or failed, a one-line result
+("catalog 50, queued 10") and, kept apart, the last failure and its error.
+It is a status board, not a history, and best-effort — failing to write it
+never breaks the job, and the job's own exception is recorded and
+re-raised. Tests call the underscore coroutines directly, so they never
+record. `/status` (`settings.view`) shows those rows with an estimated next
+run (crontab entries from Celery's own estimate; the two `timedelta`
+entries from the configured interval), whether a worker answers a 1-second
+Celery ping, each visible Fabric's last sync, and the release assessments
+queued and failed with their errors.
+
 #### Async bodies, sync task wrappers
 
 Celery tasks are synchronous; this app's logic (SQLAlchemy async sessions,

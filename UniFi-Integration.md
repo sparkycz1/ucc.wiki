@@ -235,12 +235,76 @@ data, the model has no tools, and its only output is validated JSON that
 is rendered escaped. A post can at worst skew one rating — which is why a
 person can always override it.
 
+### Risk in context: judged by what each console actually has (0.3.0+)
+
+The model rates a release once, for everyone, but it also tags every
+issue with its own `severity` (1–5) and what it `affects` — device
+categories (`gateway`, `switch`, `access_point`, `camera`, `doorbell`,
+`chime`, `nvr`, `viewport`, `sensor`, `door_access`, `phone`,
+`wireless_bridge`, `lte`, `power`) or exact model names; an empty list
+means everyone — and gives `base_risk_level`, the rating for a setup none
+of the tagged issues hit.
+
+`app.releases.context.contextual_risk` then judges each target
+deterministically, with no further model call:
+
+- a firmware update is matched against the device itself; a UniFi OS or
+  application update against the console and every device adopted on it
+  (`device_category` reads Site Manager's model code, display name and
+  product line: "G4 Doorbell Pro" → doorbell, `USPM48P` → switch, …);
+- level here = the highest of `base_risk_level` and the severities of the
+  issues that apply, never above the general level;
+- a manual level always wins; ratings from before 0.3.0 (no tags) are the
+  same everywhere until re-assessed.
+
+So Protect 5.2 whose only real problem is rebooting doorbells is a 4 in
+general but a 2 on an NVR without doorbells — GO there, STOP on the NVR
+that has one. The problems that don't apply are still shown ("1 problem
+doesn't apply here", with the general level struck through and the
+titles in the tooltip), on the Fabric page, the release's page and to the
+AI assistant, so nobody is surprised by them later.
+
+### What runs now, and UniFi's own auto-update
+
+- **Installed versions are rated too.** Discovery creates a `Release` for
+  every version that runs (`installed_targets`), not just for pending
+  updates, and the daily re-assessment keeps them fresh. When a running
+  version's level (in context) goes above the acceptable level, the
+  Fabric page marks it **running version at risk** next to the version,
+  the release's page lists it under **Running it now**, and
+  `release.installed_at_risk` fires once per Fabric on the transition.
+  A console's own entry in Site Manager's device list is skipped — its
+  "firmware" is its UniFi OS.
+- **Auto-update check.** A console with UniFi's own auto-update on gets
+  any UniFi OS update (and application updates with "include
+  applications") on UniFi's schedule, outside ucc. When such an update is
+  STOP, the console's panel shows a red warning naming the version, its
+  rating and why, and `update.auto_update_risk` fires on the transition —
+  ucc can't stop it; a person has to turn the auto-update off in UniFi or
+  accept the risk. Device firmware isn't covered by it.
+
+### Rating history and shared ratings
+
+Every AI (re-)assessment and every human decision appends a
+`ReleaseRating` row (level, the general level after it, the reason or
+note, the model or the person); the release's page shows the last 30. A
+re-assessment that changes the level fires `release.risk_changed` with
+`{previous_risk_level}`.
+
+Firmware and UniFi OS are posted per line ("UniFi Switch" covers every
+switch on 7.x), but releases are keyed per model so each device's
+verdict finds its own. Models on one community post share one
+assessment: claims and the daily sweep take one row per post, and the
+rating is copied to the others (`share_rating`); manual decisions stay per
+model.
+
 ### The verdict
 
 `app.releases.verdicts.verdict_for`:
 
 - **GO** — the release was allowed by hand (`update.override`), or its risk
-  level (a manual one if set, else the AI's) is ≤ the acceptable level;
+  level for that console/device (a manual one if set, else the AI's in
+  context, above) is ≤ the acceptable level;
 - **STOP** — above it;
 - **not rated yet** — no rating (queued, failed, or no model configured);
 - no verdict — Site Manager says there's an update but not to which
@@ -271,6 +335,14 @@ catalogue is rated whether or not anything synced runs it; the daily
 re-assessment includes it. Each row shows the stage, the publish date, the
 rating with its reason, the source links, and how many consoles in the
 viewer's Fabrics run that version.
+
+Since 0.3.0 it also lists the **UniFi OS and device firmware lines** of
+the hardware in the viewer's Fabrics ("UniFi OS - Cloud Gateways",
+"UniFi Switch", …), with the models on each and the newest three versions.
+The line of an installed model is the title of its installed version's
+post, which every sync already looks up (`LatestRelease`), so finding the
+lines costs community.ui.com nothing extra; the refresh then reads one
+search per line and upserts a row per model and version.
 
 `/assessments` is the list that was `/releases` before 0.2.2: every
 release with a pending update in the viewer's Fabrics.

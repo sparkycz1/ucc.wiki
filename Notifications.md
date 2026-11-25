@@ -94,7 +94,10 @@ Today:
 |---|---|---|
 | `fabric.sync_failed` | An inventory sync of a Fabric fails (revoked key, Site Manager unreachable), **having previously succeeded** — fired on the healthy-to-failing transition only, never on every sweep that confirms the same failure. See `app.tasks.jobs._sync_fabric`. | Yes |
 | `release.assessed` | An AI release assessment finishes (a new release, or a re-assessment). Global, not tied to a Fabric. See `app.tasks.release_jobs._assess_release`. Placeholders: `{product}`, `{version}`, `{risk_level}`, `{details}` (the AI's summary). | No |
-| `update.blocked` | A pending update's recommendation **turns** STOP: its release's risk level is above the Fabric's acceptable level. Fired once per Fabric on the transition, not on every re-assessment that confirms it. Someone with `update.override` can allow the release. Placeholders: `{target_name}`, `{version}`, `{risk_level}`, `{max_risk_level}`, `{details}`. | Yes |
+| `release.risk_changed` | A re-assessment changed a release's level (2 → 4). Global. Placeholders: `{product}`, `{version}`, `{risk_level}`, `{previous_risk_level}`, `{details}`. | No |
+| `release.installed_at_risk` | The version some consoles/devices in a Fabric **run now** turned above the acceptable level for that hardware (level in context — see [UniFi Integration](UniFi-Integration#risk-in-context-judged-by-what-each-console-actually-has-030)). Once per Fabric on the transition. Placeholders: `{product}`, `{version}`, `{target_name}` (up to 10), `{count}`, `{risk_level}`, `{max_risk_level}`, `{details}`. | Yes |
+| `update.auto_update_risk` | A pending update turned STOP on a console whose **UniFi auto-update** would install it anyway (UniFi OS, or an application with "include applications"). ucc can't stop it. Placeholders: `{target_name}`, `{version}`, `{risk_level}`, `{max_risk_level}`, `{schedule}`, `{details}`. | Yes |
+| `update.blocked` | A pending update's recommendation **turns** STOP: its release's risk level is above the Fabric's acceptable level. Fired once per Fabric on the transition, not on every re-assessment that confirms it; since 0.3.0 judged per console/device (`{target_name}` lists them) with the level in context. Someone with `update.override` can allow the release. Placeholders: `{target_name}`, `{version}`, `{risk_level}`, `{max_risk_level}`, `{details}`. | Yes |
 | `update.succeeded` | *Reserved* — ucc can't run updates, so this never fires. | Yes |
 | `update.failed` | *Reserved* — never fires, as above. | Yes |
 
@@ -144,6 +147,9 @@ update events provide, where they apply:
 | `{version}` | The version being assessed or installed. |
 | `{risk_level}` | The AI risk level, 1 (stable) … 5 (broken). |
 | `{max_risk_level}` | The acceptable level that applied. |
+| `{previous_risk_level}` | `release.risk_changed` only: the level before. |
+| `{count}` | `release.installed_at_risk` only: how many consoles/devices run it. |
+| `{schedule}` | `update.auto_update_risk` only: UniFi's auto-update schedule. |
 
 ## Templates: one subject/body pair per event, per your language
 
