@@ -346,7 +346,8 @@ lines costs community.ui.com nothing extra; the refresh then reads one
 search per line and upserts a row per model and version.
 
 `/assessments` is the list that was `/releases` before 0.2.2: every
-release with a pending update in the viewer's Fabrics.
+release with a pending update in the viewer's Fabrics, each with the same
+**More info** button to the release's own page (0.3.2+).
 
 ### Settings → Assessments
 
