@@ -333,8 +333,9 @@ reads one release search per application, upserts the posts as `Release`
 rows (kind `app`) and queues each never-rated one for assessment, so the
 catalogue is rated whether or not anything synced runs it; the daily
 re-assessment includes it. Each row shows the stage, the publish date, the
-rating with its reason, the source links, and how many consoles in the
-viewer's Fabrics run that version.
+rating with its reason, the source links (the first four, "+N" for the
+rest), how many consoles in the viewer's Fabrics run that version, and a
+**More info** button to the release's own page (0.3.1+).
 
 Since 0.3.0 it also lists the **UniFi OS and device firmware lines** of
 the hardware in the viewer's Fabrics ("UniFi OS - Cloud Gateways",
