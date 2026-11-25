@@ -126,7 +126,7 @@ All background work runs on **Celery**, with the existing Redis instance
 | **Periodic sweep** | `sync_all_fabrics` → one `sync_fabric` per enabled Fabric (each successful sync then enqueues `discover_releases` → one `assess_release` per new release) | Celery **Beat**, on a `timedelta` read from Settings at Beat start |
 | **Scheduler tick** | `run_due_scheduled_tasks` (every minute) | Celery **Beat**, `crontab()` |
 | **Daily housekeeping** | audit-log purge, notification-log purge, `reassess_releases` (re-rate young releases with pending updates or in the catalogue) | Celery **Beat**, `crontab()` |
-| **Release catalogue** | `refresh_release_catalog` (every 6 h): the newest versions of every UniFi application | Celery **Beat**, `timedelta` |
+| **Release catalogue** | `refresh_release_catalog` (every `release_catalog_interval_hours`, default 24 h, plus once at Beat start via `beat_init`): the newest versions of every UniFi application | Celery **Beat**, `timedelta` |
 | **One-off** | a Fabric's "Sync now", a scheduled task's action, an AI chat turn | a route or another task calling `some_task.delay(...)` |
 
 Two Compose services back this: **`worker`** (executes tasks; safe to

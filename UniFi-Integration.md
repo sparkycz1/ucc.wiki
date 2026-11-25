@@ -27,7 +27,7 @@ stored one.
 |---|---|
 | `fabric.view` | List and open Fabrics (within the account's Fabric scope), request an immediate sync |
 | `fabric.manage` | Add, edit (incl. replacing the key), disable, delete Fabrics |
-| `release.manage` | Ask for a re-assessment, set or clear a manual risk level, create a "Re-assess releases" scheduled task |
+| `release.manage` | Refresh the Releases catalogue now, ask for a re-assessment, set or clear a manual risk level, create a "Re-assess releases" scheduled task |
 | `update.override` | Allow a release whatever its risk level (every pending update to it becomes GO), or withdraw that |
 | `update.run` | *Reserved* — ucc can't run updates (see [the connector proxy](#the-connector-proxy)) |
 
@@ -43,6 +43,15 @@ Releases) or `fabric.manage` (per Fabric, its edit page).
 | `GET /v1/hosts` | `Console` (UniFi OS version + update available, the console's own firmware, UniFi's auto-update schedule) and its `ConsoleApp` rows — **installed** applications only (Network, Protect, … with versions; Site Manager also lists not-installed ones, which are skipped) |
 | `GET /v1/sites` | `Site` (Site Manager id, legacy short name such as `default`, display name) |
 | `GET /v1/devices` | `Device` (MAC, model, firmware version, update available, Site Manager's `firmwareStatus`, online) |
+
+Models are stored twice: `model` is Site Manager's `shortname` code
+(`UDRULT`, `USPM48P`), which releases are keyed on, and `model_name` is the
+name people know (`UCG-Ultra`, `USW-Pro-Max-48-PoE` — Site Manager's
+device `model` with spaces turned into dashes). A console takes the name of
+its own entry in the device list, else its long `hardware.name` ("UniFi
+Dream Machine Pro"). Pages and the assistant show the name, with the code
+as a tooltip; the assistant also resolves a name back to its code
+(0.2.3+; rows synced before show the code until the next sync).
 
 Every sync is a full replace: rows the API returns are upserted, rows it
 no longer returns are deleted (nothing under a Fabric is ever edited by
@@ -186,7 +195,8 @@ It only ever redirects to `https://community.ui.com/`.
    prompt is bounded (60 000 characters, highest-scored reports first)
    and the answer must be one JSON object: `risk_level` 1–5, a `reason`
    of a few words ("STP broken, cameras flicker" — shown in lists), a
-   summary, up to 8 issues. The model writes them in the instance's
+   summary, up to 8 issues, each with how many independent `reports` the
+   model counted (shown as "reported 5×" on the release page). The model writes them in the instance's
    `DEFAULT_LANGUAGE` (English or Czech). Ratings made before 0.2.1 have
    no reason; their first issue titles are shown instead until re-rated. Usage counts toward the AI token limits (checked
    before the call), and is recorded with no user.
@@ -202,6 +212,15 @@ It only ever redirects to `https://community.ui.com/`.
 | 3 | caution — real problems for some setups; test on one site first |
 | 4 | high — widespread serious problems; avoid unless it fixes what you need |
 | 5 | broken — bricked devices, data loss, pulled release |
+
+The prompt asks the model to weigh each problem by its support, not by the
+number of complaints: independent reports (different people, setups,
+threads, sources — the same person posting twice, or one thread quoted on
+Reddit and the web, is one report); a single report is an anecdote that
+alone doesn't lift the rating above 2 unless it's a detailed brick or data
+loss; several people, upvotes, staff acknowledgement and the same problem
+in several sources weigh most; reports about another version, an obvious
+misconfiguration or already fixed are discounted (0.2.3+).
 
 A release only days old with little feedback, or an EA/RC release, is at
 least 2. Ratings made early rest on little feedback, so Beat's daily
@@ -241,7 +260,11 @@ discovery and assessments are not.
 `app.releases.products.APP_TITLES` (Network, Protect, Access, Talk,
 Connect, InnerSpace, Drive — Identity Enterprise has no release posts)
 with its newest three versions on community.ui.com, any stage. Beat's
-`refresh_release_catalog` (every 6 hours, and shortly after Beat starts)
+`refresh_release_catalog` (every `AppSettings.release_catalog_interval_hours`,
+default 24, Settings → Checks & retention; once right after Beat starts,
+through the `beat_init` signal — a `timedelta` entry alone would first fire
+a whole interval later; and on the page's **Refresh now** button, which
+needs `release.manage` and is audit-logged as `release.catalog.refresh`)
 reads one release search per application, upserts the posts as `Release`
 rows (kind `app`) and queues each never-rated one for assessment, so the
 catalogue is rated whether or not anything synced runs it; the daily
