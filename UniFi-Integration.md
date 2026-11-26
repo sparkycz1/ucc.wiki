@@ -198,7 +198,10 @@ It only ever redirects to `https://community.ui.com/`.
    Redis unreachable = no limit. A starting worker frees every slot
    (0.4.3+: the slots a stopped worker left — a restart, an upgrade —
    used to block all assessments until they expired), and the Status page
-   shows how many are in use. Then it gathers evidence
+   shows how many are in use, next to the assessments that really wait
+   ("queued"), those whose last attempt failed and are retried an hour
+   later at the next sync, and those in a hidden stage — not rated on
+   purpose (0.4.4+). Then it gathers evidence
    (`app.releases.service.gather_evidence`), each source optional except
    the first and each failure noted, never fatal:
    - **community.ui.com** — anonymous, through the GraphQL endpoint the
