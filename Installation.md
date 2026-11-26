@@ -132,9 +132,11 @@ Caddy already running? Point it at `127.0.0.1:${APP_PORT}` — see:
 > once per replica. The `worker` service, by contrast, is safe to scale.
 
 > [!NOTE]
-> `beat` reads the inventory sync interval (Settings → Checks &
+> `beat` reads the release catalogue interval (Settings → Checks &
 > retention) from the database **once, at startup**. Restart the `beat`
-> service after changing it (`docker compose restart beat`).
+> service after changing it (`docker compose restart beat`). The inventory
+> sync intervals (global and per Fabric) apply within a minute without a
+> restart (0.4.0+).
 
 If your reverse proxy runs in its own separate Docker Compose project, it
 needs to join this project's network instead of using the loopback

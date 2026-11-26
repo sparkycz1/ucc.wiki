@@ -43,8 +43,9 @@ dedicated SDK worth using over the shared OpenAI-shaped one.
 **All five use an official Python SDK**: `anthropic`, `openai`,
 `openrouter` (deliberately not the `openai` SDK, even though
 OpenRouter's API is itself OpenAI-compatible — this app gets
-OpenRouter's own typed client instead), `google-genai`. Same timeouts
-everywhere: **15s** listing models, **90s** a chat turn. See
+OpenRouter's own typed client instead), `google-genai`. Timeouts:
+**15s** listing models; a chat turn takes the provider's own **request
+timeout** (Settings → AI, per provider, 5–300 s, default 90 — 0.4.0+). See
 `app/ai/providers.py`'s docstring for which HTTP library each SDK
 builds on, and how tests mock requests with no real network call.
 
@@ -68,9 +69,35 @@ admin opts each in explicitly.
 Re-fetching is an upsert: still-listed models keep their enabled/disabled
 state, vanished ones are deleted, new ones arrive disabled. Never silently enables anything.
 
-A conversation's provider and model are fixed when it is created and never
-change — the stored per-message history is shaped for one specific
-provider's wire format.
+### Primary and fallback model (0.4.0+)
+
+At the top of the AI tab: the **primary model** — it rates releases and is
+preselected for a new conversation — and an optional **fallback model**,
+best from another provider. Any enabled model of an enabled provider;
+they must differ. Changes are audit-logged (`settings.ai_models.choice`).
+Before 0.4.0 the release model was chosen on Settings → Assessments; an
+upgrade keeps it as the primary.
+
+A conversation keeps the model it was started with. When a turn fails on
+it — a provider error or its timeout — the turn starts over with the
+primary model, then the fallback (`app.ai.fallback`, `app.tasks.ai_jobs`).
+The stored history is in one provider's wire format
+(`AiMessage.provider_native`, and since 0.4.0 `AiMessage.provider_kind`
+says whose); a model of another provider gets the conversation as one
+plain-text transcript instead (the questions and answers, without the
+tool calls), and its reply is stored in its own format — later turns on
+the original model replay a transcript too while the formats are mixed.
+A message can be sent while the conversation's own provider is disabled,
+as long as the primary or fallback model can answer.
+
+## 📊 Usage counter (0.4.0+)
+
+The bottom of the AI tab: tokens spent in the last 24 h / 7 d / 30 d
+(calls, input, output), the last 30 days per model and per purpose
+(release assessment, assistant), and the last 25 calls with what they
+were for, the model, tokens, duration and whether the fallback made them
+(`app.ai.usage.usage_summary`). Rows before 0.4.0 show as "other", with no
+duration.
 
 ## 💰 Token limits
 
@@ -135,8 +162,13 @@ at 200 rows per call (the model is told when a listing was cut).
 
 ## 📝 What ends up in the audit log
 
-Conversation create/delete, provider config changes, model
-fetch/selection and token limit changes are audit-logged. A confirmed or
+Conversation create/delete, provider config changes (incl. the timeout),
+model fetch/selection, the primary/fallback choice and token limit
+changes are audit-logged. Every assistant turn is too (0.4.0+): `ai.turn`
+with the model that answered, whether it was the fallback, what failed
+first, tokens in/out and duration — or the failure. Each release
+assessment writes `release.assess` the same way
+([UniFi Integration](UniFi-Integration#discovery-and-assessment)). A confirmed or
 denied AI action (once mutating tools exist) writes `ai.action.<tool>` /
 `ai.action.denied`.
 

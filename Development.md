@@ -207,7 +207,7 @@ path:
    if it has no undo, and set `extra_permission` (e.g. `update.run`) if
    creating such a task should need more than `scheduling.manage`.
 4. Tests never touch the network: drive `SiteManagerClient` with an
-   `httpx.MockTransport` (see `tests/test_unifi_sync.py`), and use the
+   `httpx2.MockTransport` (see `tests/test_unifi_sync.py`), and use the
    `accept_any_api_key` fixture + `create_fabric_via_web` helper from
    `tests/conftest.py` to add a Fabric through the real form.
 

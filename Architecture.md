@@ -30,8 +30,8 @@ the app grows:
 | Migrations | Alembic | async engine |
 | Task queue / broker | Redis 8.12.0 | **broker _and_ result backend** for [Celery](https://docs.celeryq.dev/); also backs the login rate limiter and the live-update pub/sub; image pinned to an exact patch |
 | Background tasks | [Celery](https://docs.celeryq.dev/) + Celery Beat | one `worker` process pool, exactly one `beat` scheduler — see [Background tasks](#background-tasks-celery-and-celery-beat) |
-| UniFi API client | [`httpx`](https://www.python-httpx.org/) | async calls to UniFi Site Manager (`api.ui.com`) — `app/unifi/client.py`, the only place that talks to Site Manager |
-| Release sources | [`httpx`](https://www.python-httpx.org/) | community.ui.com (anonymous GraphQL), Reddit (app OAuth), SearXNG / Brave Search — `app/releases/sources/`, read-only, every reply parsed defensively and fuzzed |
+| UniFi API client | `httpx2` (the maintained successor of `httpx`, 0.4.0+) | async calls to UniFi Site Manager (`api.ui.com`) — `app/unifi/client.py`, the only place that talks to Site Manager |
+| Release sources | `httpx2` | community.ui.com (anonymous GraphQL), Reddit (app OAuth), SearXNG / Brave Search — `app/releases/sources/`, read-only, every reply parsed defensively and fuzzed |
 | Cron scheduling | [`croniter`](https://github.com/kiorky/croniter) | parses standard 5-field cron expressions for Scheduling |
 | Auth: passwords | [`argon2-cffi`](https://github.com/hynek/argon2-cffi) | argon2id hashing for local accounts |
 | Auth: LDAP | [`ldap3`](https://github.com/cannatag/ldap3) | pure Python, no system libldap headers needed |
@@ -79,9 +79,15 @@ an API key when a Fabric is added or its key replaced; every sync runs in
 - **`openrouter` 1.3.76+ no longer caps `pydantic`** (earlier 1.x releases
   required `<2.13`), so the lock is on pydantic 2.14 — which Python 3.15
   needs anyway, for `pydantic-core` wheels built for it.
-- **`anthropic`, `openai` and `google-genai` build on `httpx2`**, a
-  separate package from the plain `httpx` the rest of the app (and
-  `openrouter`) uses. `google-genai` 3 defaults to the `v1` API; the
+- **The app's own HTTP calls use `httpx2`** (0.4.0+: Site Manager,
+  community.ui.com, Reddit, web search, webhooks), the maintained
+  successor of `httpx` that `anthropic`, `openai` and `google-genai`
+  build on too. Plain `httpx` (stuck at 0.28) stays a dependency only
+  because `authlib`'s Starlette client and `openrouter` import it.
+- **Held back by upstream pins, not by ucc:** `python-dateutil` (celery
+  pins 2.9), `tenacity` (google-genai `<9.2`), `packaging` (kombu's redis
+  extra pins 26.3). `postgres:19` is out but a major Postgres upgrade
+  needs a dump/restore of the data volume, so the image stays on 18. `google-genai` 3 defaults to the `v1` API; the
   Gemini client pins `v1beta` explicitly, the API it was written against.
 - Versions in `pyproject.toml` are lower bounds (`>=`); exact, reproducible
   versions come from the committed `uv.lock`.
@@ -123,7 +129,7 @@ All background work runs on **Celery**, with the existing Redis instance
 
 | Kind | Examples | Triggered by |
 |---|---|---|
-| **Periodic sweep** | `sync_all_fabrics` → one `sync_fabric` per enabled Fabric (each successful sync then enqueues `discover_releases` → one `assess_release` per new release) | Celery **Beat**, on a `timedelta` read from Settings at Beat start |
+| **Periodic sweep** | `sync_all_fabrics` → one `sync_fabric` per enabled Fabric (each successful sync then enqueues `discover_releases` → one `assess_release` per new release) | Celery **Beat**, a tick every minute; each Fabric is enqueued when its own interval (else the global one) has passed — both read on every tick |
 | **Scheduler tick** | `run_due_scheduled_tasks` (every minute) | Celery **Beat**, `crontab()` |
 | **Daily housekeeping** | audit-log purge, notification-log purge, `reassess_releases` (re-rate young releases with pending updates or in the catalogue) | Celery **Beat**, `crontab()` |
 | **Release catalogue** | `refresh_release_catalog` (every `release_catalog_interval_hours`, default 24 h, plus once at Beat start via `beat_init`): the newest versions of every UniFi application | Celery **Beat**, `timedelta` |
@@ -156,7 +162,7 @@ queued and failed with their errors.
 #### Async bodies, sync task wrappers
 
 Celery tasks are synchronous; this app's logic (SQLAlchemy async sessions,
-`httpx`) is not. Every job is written twice over:
+`httpx2`) is not. Every job is written twice over:
 
 ```python
 async def _sync_fabric(fabric_id: str) -> dict[str, Any]:

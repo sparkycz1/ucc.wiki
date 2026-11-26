@@ -54,14 +54,22 @@ as a tooltip; the assistant also resolves a name back to its code
 (0.2.3+; rows synced before show the code until the next sync).
 
 Every sync is a full replace: rows the API returns are upserted, rows it
-no longer returns are deleted (nothing under a Fabric is ever edited by
-hand). `/v1/devices` groups devices by console, not site, so a device's
+no longer returns are deleted. The only things under a Fabric edited by
+hand are a console's or device's own [settings](#settings-per-fabric-console-and-device-040);
+an upsert keeps them, a device that disappears from Site Manager loses them.
+
+**How often (0.4.0+).** Beat ticks `sync_all_fabrics` every minute; it
+enqueues each enabled Fabric whose interval has passed since it was last
+enqueued (`Fabric.last_sync_attempt_at`): the Fabric's own
+`inventory_sync_interval_seconds` (its edit page, 60–86 400 s) or the global
+one (Settings → Checks & retention, default 900 s). Both are read on every
+tick — a change applies within a minute, no Beat restart (before 0.4.0 the
+global interval was read once at Beat start). Per device it isn't
+settable: one Site Manager call returns the whole Fabric. `/v1/devices` groups devices by console, not site, so a device's
 site is filled in only when the console has exactly one site.
 
-Celery Beat runs `sync_all_fabrics` every `AppSettings.
-inventory_sync_interval_seconds` (default 900 s, Settings → Checks &
-retention, restart `beat` to apply); it enqueues one `sync_fabric` per
-enabled Fabric. The Fabric page's **Sync now** button and the `sync_inventory`
+Celery Beat runs `sync_all_fabrics` every minute; it enqueues one
+`sync_fabric` per enabled Fabric that is due (above). The Fabric page's **Sync now** button and the `sync_inventory`
 scheduled action do the same on demand. A finished sync rings the live-update
 doorbell (`ucc:live:fabric:<id>`), and the Fabric page re-fetches its
 inventory panel.
@@ -170,7 +178,8 @@ It only ever redirects to `https://community.ui.com/`.
 1. After each successful sync, `discover_releases(fabric_id)` refreshes the
    `LatestRelease` cache, creates a `Release` row (kind, product, version)
    for every pending update that has none, and — when a model is configured
-   — enqueues one `assess_release` per release never rated.
+   — enqueues one `assess_release` per release never rated, except updates
+   to a stage [hidden](#hidden-release-stages) for their console or device.
    `Release.assessment_queued_at` keeps several Fabrics that discover the
    same release at once from rating it several times (and an assessment
    that keeps failing to one retry an hour).
@@ -189,9 +198,17 @@ It only ever redirects to `https://community.ui.com/`.
    - **web search** — SearXNG (self-hosted, JSON output enabled) or the
      Brave Search API; titles and snippets only, community.ui.com and
      reddit.com results dropped.
-3. One chat turn to the model chosen in Settings → Assessments, through the
-   same provider layer as the [AI assistant](AI-Assistant) (Anthropic,
-   OpenAI, OpenAI-compatible, OpenRouter, Gemini), with no tools. The
+   Once the evidence names the release's stage, a stage hidden everywhere
+   the release applies (and not in the catalogue) stops here — no model
+   call (`app.releases.service.stage_wanted`). A person's
+   **Re-assess** / **Assess all** always rates.
+3. One chat turn to the **primary model** (Settings → AI, 0.4.0+; Settings →
+   Assessments before), through the same provider layer as the
+   [AI assistant](AI-Assistant) (Anthropic, OpenAI, OpenAI-compatible,
+   OpenRouter, Gemini), with no tools. When that call fails — a provider
+   error, the provider's own timeout (Settings → AI, 5–300 s, default 90),
+   or an answer that isn't the JSON below — the **fallback model** is tried
+   with the same prompt (`app.ai.fallback.model_chain`). The
    prompt is bounded (60 000 characters, highest-scored reports first)
    and the answer must be one JSON object: `risk_level` 1–5, a `reason`
    of a few words ("STP broken, cameras flicker" — shown in lists), a
@@ -199,9 +216,14 @@ It only ever redirects to `https://community.ui.com/`.
    model counted (shown as "reported 5×" on the release page). The model writes them in the instance's
    `DEFAULT_LANGUAGE` (English or Czech). Ratings made before 0.2.1 have
    no reason; their first issue titles are shown instead until re-rated. Usage counts toward the AI token limits (checked
-   before the call), and is recorded with no user.
-4. The rating, summary, issues, the source links and the model are stored
-   on the `Release`. `release.assessed` fires; for every Fabric with a
+   before the call), and is recorded with no user, purpose `assessment`,
+   the release, the call's duration and whether the fallback made it —
+   an unusable answer's tokens too.
+4. The rating, summary, issues, the source links, the model, and the
+   assessment's tokens and duration are stored on the `Release`, and the
+   assessment is audit-logged (`release.assess`, actor "release assessment
+   (automatic)": model, fallback or not, what failed first, tokens in/out,
+   duration — success or failure; 0.4.0+). `release.assessed` fires; for every Fabric with a
    pending update to it whose verdict *turns* STOP, `update.blocked` fires.
    The Fabric page and Releases page refresh live (`live-updates`).
 
@@ -310,13 +332,57 @@ model.
 - no verdict — Site Manager says there's an update but not to which
   version, or the device has no model.
 
-The acceptable level is `Fabric.max_acceptable_risk_level` when the Fabric
-sets one, else `AppSettings.max_acceptable_risk_level` (default 2). Every
+The acceptable level is the one in effect for that console or device
+([below](#settings-per-fabric-console-and-device-040)): its own, else the
+Fabric's, else `AppSettings.max_acceptable_risk_level` (default 2). Every
 manual decision — a manual level, clearing it, allowing a release,
-withdrawing that, asking for a re-assessment — is audit-logged
-(`release.risk.set`, `release.risk.clear`, `release.allow`,
-`release.allow.revoke`, `release.assess.request`); the unattended
-discovery and assessments are not.
+withdrawing that, asking for a re-assessment of one release or of all
+(`release.assess.request_all`) — is audit-logged (`release.risk.set`,
+`release.risk.clear`, `release.allow`, `release.allow.revoke`,
+`release.assess.request`); the unattended discovery is not, each
+assessment that calls the AI is (`release.assess`, above).
+
+### Settings per Fabric, console and device (0.4.0+)
+
+Two settings resolve per console or device, each on its own
+(`app.releases.policy`): **its own → its Fabric's → the global one**
+(Settings → Assessments). `None` at a level means "inherit".
+
+| Setting | Global | Fabric (edit page) | Console / device (**settings** link on the Fabric page) |
+|---|---|---|---|
+| Acceptable risk level | ✓ | ✓ | ✓ |
+| Hidden release stages | ✓ | ✓ | ✓ |
+| Inventory sync interval | ✓ | ✓ | — (one call per Fabric) |
+| Catalogue refresh interval | ✓ | — | — (one catalogue) |
+| AI models, timeouts | ✓ (Settings → AI) | — | — |
+
+A **console's** settings cover what runs on it — its UniFi OS and its
+applications — not the devices adopted on it: a device inherits from the
+Fabric directly. The Fabric page shows the level and hidden stages in
+effect, and an "own: N/5 −RC" badge on every console or device with its
+own. Editing them needs `fabric.manage` and is audit-logged
+(`console.settings.update`, `device.settings.update`, `fabric.update`).
+
+#### Hidden release stages
+
+community.ui.com's own stages (its `ReleaseStage` enum and the names its
+site shows):
+
+| Stage | Meaning |
+|---|---|
+| **GA** | General Availability — the stable release for everyone |
+| **RC** | Release Candidate — nearly final, published for wider testing |
+| **T** | Testing — an early build (often the first firmware of new hardware) |
+| **U** | Unstable — known unstable, or recalled |
+
+A release in a stage hidden for a console or device is not offered as an
+update there (no verdict, no notification), not counted on the
+Assessments page, and not rated unless something still shows it. Globally
+hidden stages also leave the Releases catalogue and the "all" Assessments
+list. What already runs is never hidden. A release whose stage isn't known
+yet (only Site Manager knows of it) is shown until its assessment reads
+the stage. Every stage badge explains itself on hover. Default: nothing
+hidden (the behaviour before 0.4.0).
 
 ### The Releases catalogue
 
@@ -335,7 +401,8 @@ catalogue is rated whether or not anything synced runs it; the daily
 re-assessment includes it. Each row shows the stage, the publish date, the
 rating with its reason, the source links (the first four, "+N" for the
 rest), how many consoles in the viewer's Fabrics run that version, and a
-**More info** button to the release's own page (0.3.1+).
+**More info** button to the release's own page (0.3.1+). Globally hidden
+stages are left out (0.4.0+), so the newest three are the newest shown.
 
 Since 0.3.0 it also lists the **UniFi OS and device firmware lines** of
 the hardware in the viewer's Fabrics ("UniFi OS - Cloud Gateways",
@@ -347,13 +414,18 @@ search per line and upserts a row per model and version.
 
 `/assessments` is the list that was `/releases` before 0.2.2: every
 release with a pending update in the viewer's Fabrics, each with the same
-**More info** button to the release's own page (0.3.2+).
+**More info** button to the release's own page (0.3.2+) and, since 0.4.0,
+every console and device waiting for it with its verdict (the first eight;
+"and N more" leads to the release's page). **Assess all** (`release.manage`)
+re-rates now every release listed — one assessment per community post,
+each costing tokens — audit-logged as `release.assess.request_all`.
 
 ### Settings → Assessments
 
 | Setting | Default | |
 |---|---|---|
-| Acceptable risk level | 2 | Above it, STOP. Per-Fabric override on the Fabric's edit page. |
-| AI model | off | Any enabled model from Settings → AI. Off = releases are listed but not rated. |
+| Acceptable risk level | 2 | Above it, STOP. Overridable per Fabric, console and device (above). |
+| Hidden release stages | none | GA / RC / T / U (above). Overridable per Fabric, console and device. |
+| AI model | off | Moved to Settings → AI in 0.4.0 (primary and fallback model). Off = releases are listed but not rated. |
 | Reddit app client id / secret | empty | Empty = Reddit is skipped. The secret is encrypted and write-only. |
 | Web search | off | SearXNG (its URL) or Brave Search (an API key, encrypted, write-only). |
