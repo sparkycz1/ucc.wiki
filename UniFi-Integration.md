@@ -53,6 +53,11 @@ Dream Machine Pro"). Pages and the assistant show the name, with the code
 as a tooltip; the assistant also resolves a name back to its code
 (0.2.3+; rows synced before show the code until the next sync).
 
+A console's own entry in Site Manager's device list (an ENVR or UCG lists
+itself among its devices) is never a firmware update of its own — its
+"firmware" is the console's UniFi OS, already that row (0.4.1+; before, it
+showed up twice on the Assessments page).
+
 Every sync is a full replace: rows the API returns are upserted, rows it
 no longer returns are deleted. The only things under a Fabric edited by
 hand are a console's or device's own [settings](#settings-per-fabric-console-and-device-040);
@@ -402,7 +407,11 @@ re-assessment includes it. Each row shows the stage, the publish date, the
 rating with its reason, the source links (the first four, "+N" for the
 rest), how many consoles in the viewer's Fabrics run that version, and a
 **More info** button to the release's own page (0.3.1+). Globally hidden
-stages are left out (0.4.0+), so the newest three are the newest shown.
+stages are left out (0.4.0+). Since 0.4.1 the refresh skips them *before*
+taking the newest three, so every line still shows three versions (hide RC
+and Network shows its three newest GA releases, not one), and changing the
+hidden stages on Settings → Assessments queues a refresh right away.
+Several sources of one kind are shown as "community.ui.com 2 3".
 
 Since 0.3.0 it also lists the **UniFi OS and device firmware lines** of
 the hardware in the viewer's Fabrics ("UniFi OS - Cloud Gateways",

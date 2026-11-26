@@ -150,7 +150,13 @@ and `app/db/models/__init__.py`.
    `app.auth.middleware`'s public allowlist already requires *some* valid
    session — this is about which *permission*, on top of that.
 3. Register its router in `app/main.py` (`app.include_router(...)`).
-4. Add templates under `app/web/templates/`, extending `base.html`.
+4. Add templates under `app/web/templates/`, extending `base.html`. Wrap
+   every `<table class="data-table">` in `<div class="table-scroll">` (a
+   wide table then scrolls on its own instead of the whole page); give a
+   free-text column `class="text-cell"`; fold a long machine-written text
+   (an error) with the `long_text` macro from `partials/_release.html`.
+   `tests/test_policy_and_fallback.py::test_wide_tables_scroll_in_their_own_container`
+   checks the wrapper on the busiest pages.
 5. If it needs a nav entry, add it to the `<nav>` block in
    `app/web/templates/base.html`, gated the same way the existing ones are:
    `{% if current_user.has_permission('x.y') %}`.

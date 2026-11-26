@@ -25,7 +25,7 @@ the app grows:
 |---|---|---|
 | Language | Python 3.15.2 | base image pinned by digest as well as tag |
 | Web framework | FastAPI | async; the OpenAPI/Swagger endpoints are disabled — no REST API |
-| Templates / UI | Jinja2 + [htmx](https://htmx.org) (vendored locally) | no SPA build, no CDN |
+| Templates / UI | Jinja2 + [htmx](https://htmx.org) (vendored locally) | no SPA build, no CDN. One stylesheet (`app/web/static/css/style.css`), colors only through `--color-*` tokens (dark and light). Layout: content fluid up to 1680 px, running text at ~110 characters; every data table sits in a `.table-scroll` wrapper, so a wide table scrolls on its own and the page never scrolls sideways; the menu folds into ☰ below 1180 px. Checked on 4:3, 16:9, 16:10, 8:9, 8:10, 21:9, 10.5:9, 32:9 and a phone (0.4.1+). |
 | Database | PostgreSQL 18.7 | via `asyncpg` + SQLAlchemy 2.1 (async); image pinned to an exact patch |
 | Migrations | Alembic | async engine |
 | Task queue / broker | Redis 8.12.0 | **broker _and_ result backend** for [Celery](https://docs.celeryq.dev/); also backs the login rate limiter and the live-update pub/sub; image pinned to an exact patch |
