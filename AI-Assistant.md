@@ -45,7 +45,16 @@ dedicated SDK worth using over the shared OpenAI-shaped one.
 OpenRouter's API is itself OpenAI-compatible — this app gets
 OpenRouter's own typed client instead), `google-genai`. Timeouts:
 **15s** listing models; a chat turn takes the provider's own **request
-timeout** (Settings → AI, per provider, 5–300 s, default 90 — 0.4.0+). See
+timeout** (Settings → AI, per provider, 5–300 s, default 90 — 0.4.0+).
+The **OpenAI-compatible** provider streams its answers (0.4.2+) and
+assembles them in ucc: a proxy in front of a self-hosted model (LiteLLM's
+`timeout`, nginx's `proxy_read_timeout`) usually times out a *non-streamed*
+request as a whole, and a local model writing a 1–2 000-token release
+assessment at ~25 tokens/s takes far longer than the 20 s such a proxy
+may allow — while chat UIs on the same model stream and never notice.
+Streamed, the proxy only waits for the next chunk; ucc still bounds the
+whole answer by the provider's timeout. Token usage comes from
+`stream_options.include_usage` (0 when the endpoint doesn't report it). See
 `app/ai/providers.py`'s docstring for which HTTP library each SDK
 builds on, and how tests mock requests with no real network call.
 
