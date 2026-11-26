@@ -74,7 +74,10 @@ state, vanished ones are deleted, new ones arrive disabled. Never silently enabl
 At the top of the AI tab: the **primary model** — it rates releases and is
 preselected for a new conversation — and an optional **fallback model**,
 best from another provider. Any enabled model of an enabled provider;
-they must differ. Changes are audit-logged (`settings.ai_models.choice`).
+they must differ. Next to them: how many **release assessments** may call
+the AI at once (1–10, default 2, 0.4.1+ — the rest wait their turn, see
+[UniFi Integration](UniFi-Integration#discovery-and-assessment)); the
+assistant isn't limited. Changes are audit-logged (`settings.ai_models.choice`).
 Before 0.4.0 the release model was chosen on Settings → Assessments; an
 upgrade keeps it as the primary.
 

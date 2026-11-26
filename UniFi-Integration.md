@@ -188,7 +188,14 @@ It only ever redirects to `https://community.ui.com/`.
    `Release.assessment_queued_at` keeps several Fabrics that discover the
    same release at once from rating it several times (and an assessment
    that keeps failing to one retry an hour).
-2. `assess_release(release_id)` gathers evidence
+2. `assess_release(release_id)` first takes one of the **assessment slots**
+   (Settings → AI → "Release assessments at once", 1–10, default 2;
+   0.4.1+): a Redis sorted set shared by every worker (`app.ai.slots`),
+   each slot expiring with the task's time limit so a killed worker can't
+   leak one. With none free the task re-enqueues itself 30–60 s later
+   instead of waiting, so "Assess all" or a big first sync can't flood a
+   local model into timeouts, nor tie up the workers the syncs need.
+   Redis unreachable = no limit. Then it gathers evidence
    (`app.releases.service.gather_evidence`), each source optional except
    the first and each failure noted, never fatal:
    - **community.ui.com** — anonymous, through the GraphQL endpoint the
