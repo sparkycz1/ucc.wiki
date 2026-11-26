@@ -195,7 +195,10 @@ It only ever redirects to `https://community.ui.com/`.
    leak one. With none free the task re-enqueues itself 30–60 s later
    instead of waiting, so "Assess all" or a big first sync can't flood a
    local model into timeouts, nor tie up the workers the syncs need.
-   Redis unreachable = no limit. Then it gathers evidence
+   Redis unreachable = no limit. A starting worker frees every slot
+   (0.4.3+: the slots a stopped worker left — a restart, an upgrade —
+   used to block all assessments until they expired), and the Status page
+   shows how many are in use. Then it gathers evidence
    (`app.releases.service.gather_evidence`), each source optional except
    the first and each failure noted, never fatal:
    - **community.ui.com** — anonymous, through the GraphQL endpoint the
