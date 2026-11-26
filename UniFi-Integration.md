@@ -412,7 +412,10 @@ with its newest three versions on community.ui.com, any stage. Beat's
 default 24, Settings → Checks & retention; once right after Beat starts,
 through the `beat_init` signal — a `timedelta` entry alone would first fire
 a whole interval later; and on the page's **Refresh now** button, which
-needs `release.manage` and is audit-logged as `release.catalog.refresh`)
+needs `release.manage` and is audit-logged as `release.catalog.refresh` —
+since 0.4.5 the button also rates at once every catalogue version not
+rated yet, including ones that failed within the last hour, instead of
+waiting for their retry)
 reads one release search per application, upserts the posts as `Release`
 rows (kind `app`) and queues each never-rated one for assessment, so the
 catalogue is rated whether or not anything synced runs it; the daily
@@ -423,7 +426,10 @@ rest), how many consoles in the viewer's Fabrics run that version, and a
 stages are left out (0.4.0+). Since 0.4.1 the refresh skips them *before*
 taking the newest three, so every line still shows three versions (hide RC
 and Network shows its three newest GA releases, not one), and changing the
-hidden stages on Settings → Assessments queues a refresh right away.
+hidden stages on Settings → Assessments queues a refresh right away. What
+gets rated is exactly what the page lists (0.4.5+: before, a hidden RC
+could still take the third place when choosing what to rate, so the third
+GA version shown was never rated).
 Several sources of one kind are shown as "community.ui.com 2 3".
 
 Since 0.3.0 it also lists the **UniFi OS and device firmware lines** of

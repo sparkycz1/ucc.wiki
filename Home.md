@@ -69,6 +69,7 @@ flowchart LR
 | 📝 **Audit log** | Who did what and when — hash-chained, exportable, optionally forwarded to syslog/SIEM. → [Audit Log](Audit-Log) |
 | 👤 **Users & Roles** | RBAC matrix, per-account Fabric scope, temporary grants, impersonation, SSO. → [Authentication & RBAC](Authentication-RBAC) |
 | 🩺 **Status** | Is the background machinery working: every periodic job's last run, result, last failure and next run; whether a worker answers; each Fabric's last sync; release assessments queued and failed, with errors. `settings.view`. → [Architecture](Architecture#the-status-page-each-periodic-jobs-last-run) |
+| ⏳ **Live feedback** | The header shows what runs in the background right now (syncs, catalogue refresh, assessments and how many wait); when it's done you get a notice and the page updates itself. Every badge and abbreviation explains itself on hover or tap. → [Architecture](Architecture) |
 | ⚙️ **Settings** | Inventory sync interval, retention, hidden release stages, LDAP/OIDC/syslog/SMTP, AI providers (primary/fallback model, timeouts), token limits, and the AI usage counter (tokens per day/week/month, per model, each call with its duration). |
 
 > [!NOTE]
