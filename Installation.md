@@ -3,13 +3,13 @@
 
 *One `docker compose up`, then add your first Fabric.*
 
-ucc ships as a Docker Compose stack: PostgreSQL 18.7, Redis 8.12.0,
+ucc ships as a Docker Compose stack: PostgreSQL 18.7, Redis 8.12.2,
 the web app, a **Celery worker**, a **Celery Beat scheduler**, and an
 optional Caddy reverse proxy.
 
 ## ✅ Prerequisites
 
-- Docker + Docker Compose v2 (`docker compose`, not the old standalone `docker-compose`).
+- Docker + Docker Compose v2.23.1 or newer (`docker compose`, not the old standalone `docker-compose`) — `docker-compose.yml` passes the Redis password as a Compose secret with an `environment:` source.
 - A domain name — **only** for the bundled Caddy's automatic HTTPS. Skip
   it with your own reverse proxy, or plain HTTP locally.
 - Python 3 on the host — **only** for the automated setup below (stdlib only).
@@ -91,7 +91,7 @@ Then start the stack and create the first admin yourself — "2. Run" and
 | `ENCRYPTION_KEY` | app | Key encrypting stored secrets (Site Manager API keys, AI provider keys, LDAP/OIDC/SMTP passwords, TOTP secrets) with AES-256-GCM. **Lose it and every stored API key is unrecoverable** — keep it with your backups. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | db, app | Postgres credentials, and the parts the app builds its connection URL from. `POSTGRES_HOST`/`POSTGRES_PORT` (default `db`/`5432`) override the host/port. |
 | `DATABASE_URL` | app | Optional — set to fully override the built Postgres URL. |
-| `REDIS_PASSWORD` | redis, app | Redis password (`--requirepass`), and the part the app builds its connection URL from. `REDIS_HOST`/`REDIS_PORT`/`REDIS_DB` (default `redis`/`6379`/`0`) override the rest. |
+| `REDIS_PASSWORD` | redis, app | Redis password (handed to the `redis` container as a Compose secret file, never as a command-line argument or environment variable, so `docker inspect` doesn't show it there), and the part the app builds its connection URL from. `REDIS_HOST`/`REDIS_PORT`/`REDIS_DB` (default `redis`/`6379`/`0`) override the rest. |
 | `REDIS_URL` | app | Optional — set to fully override the built Redis URL. Redis serves as Celery's broker and result backend, and backs the login rate limiter. |
 | `LOG_LEVEL` | app | Python logging level. |
 | `TZ` | db, redis, app, worker, beat, caddy | IANA timezone (e.g. `Europe/Prague`) applied to every container's own clock, **and used by the app to display every timestamp in the UI** (audit log, "last refreshed"/"last run" times, etc.) in that timezone instead of UTC. Data is always stored as UTC regardless of this, and Scheduling's cron expressions are always interpreted as UTC regardless of this too. Defaults to UTC if unset. |
@@ -288,7 +288,7 @@ Either way, `migrate` re-runs on every `up`, applying new migrations
 before `web`/`worker`/`beat` start — no separate migration step.
 
 Postgres/Redis/Caddy are pinned to exact versions
-(`postgres:18.7`/`redis:8.12.0`/`caddy:2.11.9`) — an upgrade never
+(`postgres:18.7`/`redis:8.12.2`/`caddy:2.11.9`) — an upgrade never
 silently bumps them. Bumping one is its own deliberate, tested, committed step.
 
 ## Stopping / starting the stack

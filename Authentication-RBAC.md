@@ -32,7 +32,11 @@ decides *how* an existing account proves who it is:
   opt-out for a directory with a known self-signed cert.
 - **`oidc`**: redirected to the provider (Authlib, auth-code flow); on
   callback, matched by comparing `username` against a configurable claim
-  (`oidc_username_claim`, default `email`). No account created/updated
+  (`oidc_username_claim`, default `email`). Matching by `email` refuses a
+  login whose ID token/userinfo says `email_verified: false` (audit-logged
+  as a denied `user.login`) — otherwise anyone able to register that
+  address at the provider could sign in as the ucc account; a provider that
+  doesn't send `email_verified` at all (Entra ID) is unaffected. No account created/updated
   from provider claims. Login button reads "Log in with OIDC" unless
   `oidc_provider_name` names the real provider.
 
@@ -154,7 +158,12 @@ without asking for their credentials.
   second impersonation on top of one already active (stop first), and can
   never impersonate an account that itself holds `user.impersonate` — no
   admin-on-admin impersonation and no impersonation chains. A disabled
-  account can't be impersonated either.
+  account can't be impersonated either. Impersonating also never widens
+  the admin's own access: the target may not hold any (effective,
+  temporary grants included) permission the admin lacks, and a
+  Fabric-restricted admin can only impersonate an account whose own Fabric
+  scope lies inside theirs — never an unrestricted one. Such an attempt is
+  a 403 and its own `user.impersonate.denied` audit entry.
 - **Audit trail**: starting and stopping are their own entries
   (`user.impersonate.start`/`.stop`) naming both accounts. Every action
   taken *during* the impersonated session is audit-logged exactly like

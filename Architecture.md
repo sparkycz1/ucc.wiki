@@ -28,7 +28,7 @@ the app grows:
 | Templates / UI | Jinja2 + [htmx](https://htmx.org) (vendored locally) | no SPA build, no CDN. One stylesheet (`app/web/static/css/style.css`), colors only through `--color-*` tokens (dark and light). Layout: content fluid up to 1680 px, running text at ~110 characters; every data table sits in a `.table-scroll` wrapper, so a wide table scrolls on its own and the page never scrolls sideways; the menu folds into ☰ below 1180 px. Checked on 4:3, 16:9, 16:10, 8:9, 8:10, 21:9, 10.5:9, 32:9 and a phone (0.4.1+). Feedback (0.4.5+, all CSP-safe static scripts): every `title` shows at once as a tooltip, also on touch (`tooltip.js`); a clicked submit button shows a spinner and ignores a second click (`busy.js`); the header shows what background work runs — syncs, the catalogue refresh, assessments calling the AI and waiting for a slot (`/activity`, an HTML fragment polled by `activity.js`; marks in Redis via `app.services.activity`, set already by the route that starts the work) — and when it's done says so and re-fetches the page's own content in place on the pages that list results. |
 | Database | PostgreSQL 18.7 | via `asyncpg` + SQLAlchemy 2.1 (async); image pinned to an exact patch |
 | Migrations | Alembic | async engine |
-| Task queue / broker | Redis 8.12.0 | **broker _and_ result backend** for [Celery](https://docs.celeryq.dev/); also backs the login rate limiter and the live-update pub/sub; image pinned to an exact patch |
+| Task queue / broker | Redis 8.12.2 | **broker _and_ result backend** for [Celery](https://docs.celeryq.dev/); also backs the login rate limiter and the live-update pub/sub; image pinned to an exact patch |
 | Background tasks | [Celery](https://docs.celeryq.dev/) + Celery Beat | one `worker` process pool, exactly one `beat` scheduler — see [Background tasks](#background-tasks-celery-and-celery-beat) |
 | UniFi API client | `httpx2` (the maintained successor of `httpx`, 0.4.0+) | async calls to UniFi Site Manager (`api.ui.com`) — `app/unifi/client.py`, the only place that talks to Site Manager |
 | Release sources | `httpx2` | community.ui.com (anonymous GraphQL), Reddit (app OAuth), SearXNG / Brave Search — `app/releases/sources/`, read-only, every reply parsed defensively and fuzzed |
@@ -82,16 +82,18 @@ an API key when a Fabric is added or its key replaced; every sync runs in
 - **The app's own HTTP calls use `httpx2`** (0.4.0+: Site Manager,
   community.ui.com, Reddit, web search, webhooks), the maintained
   successor of `httpx` that `anthropic`, `openai` and `google-genai`
-  build on too. Plain `httpx` (stuck at 0.28) stays a dependency only
+  build on too. Plain `httpx` (0.29) stays a dependency only
   because `authlib`'s Starlette client and `openrouter` import it.
 - **Held back by upstream pins, not by ucc:** `python-dateutil` (celery
   pins 2.9), `tenacity` (google-genai `<9.2`), `packaging` (kombu's redis
   extra pins 26.3). `postgres:19` is out but a major Postgres upgrade
-  needs a dump/restore of the data volume, so the image stays on 18. `google-genai` 3 defaults to the `v1` API; the
+  needs a dump/restore of the data volume, so the image stays on 18 —
+  `.github/dependabot.yml` ignores Postgres major versions until that
+  migration is planned (minor/patch bumps still come). `google-genai` 3 defaults to the `v1` API; the
   Gemini client pins `v1beta` explicitly, the API it was written against.
 - Versions in `pyproject.toml` are lower bounds (`>=`); exact, reproducible
   versions come from the committed `uv.lock`.
-- Docker images for stateful services (`postgres:18.7`, `redis:8.12.0`,
+- Docker images for stateful services (`postgres:18.7`, `redis:8.12.2`,
   `caddy:2.11.9`) are pinned to an exact patch version, bumped deliberately
   — see [Installation](Installation#updating).
 
@@ -118,7 +120,12 @@ an API key when a Fabric is added or its key replaced; every sync runs in
 - The Fabric page's inventory panel changes when a Beat sync finishes
   with no browser request. It re-fetches itself on a `live-inventory`
   push (Redis pub/sub → `live_ws.py` → `live-updates.js`) and, as a
-  fallback, every 120 s — the push is a doorbell, never data. The panel's
+  fallback, every 120 s — the push is a doorbell, never data. The
+  WebSocket handshake checks the session cookie, `fabric.view` and Fabric
+  scope by hand (no HTTP middleware runs for it), and refuses a browser
+  `Origin` whose hostname isn't the app's own `Host` (cross-site WebSocket
+  hijacking; there is no CORS for WebSockets). Only the hostname is
+  compared: nginx's `Host $host` drops the port. The panel's
   content is its own partial (`fabrics/_inventory.html`) swapped in as
   `innerHTML`, so the id'd wrapper with its `hx-trigger` stays put.
 
@@ -298,12 +305,23 @@ becomes an `ENV`, set from the `GIT_COMMIT` shell variable —
 `upgrade.sh` exports it right before building. Running locally without
 Docker, it falls back to the local `.git` checkout.
 
-### CSRF protection: a double-submit cookie, provisioned centrally
+### CSRF protection: a signed double-submit cookie, bound to the session
 
-A random `csrftoken` cookie (`SameSite=Strict`, `HttpOnly`) is set on GET
+A `csrftoken` cookie (`SameSite=Strict`, `HttpOnly`) is set on GET
 requests rendering a form, echoed back as a hidden field on POST.
 Doesn't depend on login — protects the login form itself against login
 CSRF (tricking a victim into authenticating as the *attacker's* account).
+
+Since 0.4.6 the token is `<nonce>.<HMAC(SECRET_KEY, nonce + session
+cookie)>` (`app/core/csrf.py`, `is_token_bound_to_request`): a POST needs
+cookie and field to match **and** the signature to be valid for the
+browser's current session cookie (or for "no session" on the login
+pages). A cookie planted by someone who can set cookies for the domain (a
+sibling subdomain) is therefore useless against another person's session.
+The token rotates whenever the session does — login, logout, starting or
+stopping an impersonation: the next page load mints a new one, and a form
+left open from before gets one 403 and works after a reload. An unsigned
+pre-0.4.6 token is treated the same way.
 
 The middleware ensures a token exists on every request, stashed on
 `request.state.csrf_token`. `get_or_create_csrf_token` checks that

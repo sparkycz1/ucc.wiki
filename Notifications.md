@@ -217,6 +217,15 @@ segment in `webhook_url` itself (the way a Slack or Discord incoming
 webhook link already works), since that URL is admin-authored config
 requiring `notification.manage`, not untrusted input.
 
+Because that URL usually *is* the credential, it is shown in full only to
+an account with `notification.manage`. Everywhere else it is cut down to
+scheme, host and port (`https://hooks.slack.com/…`,
+[`app/core/url_redaction.py`](https://github.com/sparkycz1/ucc/blob/main/app/core/url_redaction.py)):
+the delivery history (for everyone, including the error text of a failed
+send), and a `notification.view`-only account's rule page and YAML
+export. Importing such a shortened URL (ending in `/…`) is refused, so a
+view-only export can't silently break a rule when re-imported.
+
 `app.services.notifications.notify(db, event_type, *, fabric=None,
 context=None)` is the one function that turns a fired event into an
 actual send:
@@ -265,7 +274,7 @@ today.
 
 Every send *attempt* — real or "Send test" — is recorded to
 `NotificationLog` (`app.db.models.notification_log`): rule, event, channel,
-target (recipient email or webhook URL), status (`sent`/`failed`, with the
+target (recipient email, or the webhook URL's host only), status (`sent`/`failed`, with the
 error for a failure), and whether it was a test. `/notifications/history`
 lists the last 200, newest first — for "did that alert actually go out"
 troubleshooting that the audit log (which only records rule
