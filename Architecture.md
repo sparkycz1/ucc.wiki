@@ -32,7 +32,7 @@ the app grows:
 | Background tasks | [Celery](https://docs.celeryq.dev/) + Celery Beat | one `worker` process pool, exactly one `beat` scheduler — see [Background tasks](#background-tasks-celery-and-celery-beat) |
 | UniFi API client | `httpx2` (the maintained successor of `httpx`, 0.4.0+) | async calls to UniFi Site Manager (`api.ui.com`) — `app/unifi/client.py`, the only place that talks to Site Manager |
 | Release sources | `httpx2` | community.ui.com (anonymous GraphQL), Reddit (app OAuth), SearXNG / Brave Search — `app/releases/sources/`, read-only, every reply parsed defensively and fuzzed |
-| Cron scheduling | [`croniter`](https://github.com/kiorky/croniter) | parses standard 5-field cron expressions for Scheduling |
+| Cron scheduling | [`croniter`](https://github.com/kiorky/croniter) | parses standard 5-field cron expressions for Scheduling; an expression that can never fire (e.g. `0 0 30 2 *`) is rejected on save (croniter 8 reports it only when asked for the next run) |
 | Auth: passwords | [`argon2-cffi`](https://github.com/hynek/argon2-cffi) | argon2id hashing for local accounts |
 | Auth: LDAP | [`ldap3`](https://github.com/cannatag/ldap3) | pure Python, no system libldap headers needed |
 | Auth: OIDC | [`Authlib`](https://authlib.org/) | discovery, authorization-code flow, ID token validation |
@@ -104,6 +104,11 @@ an API key when a Fabric is added or its key replaced; every sync runs in
 - htmx for the self-refreshing panels (the Fabric inventory, the AI chat),
   vendored locally, not CDN. Its injected indicator `<style>` is turned off
   (`htmx-config` in `base.html`), since the strict CSP would block it.
+  The same config also sets `allowEval: false` and `allowScriptTags: false`
+  (defence in depth behind the CSP: no `hx-on`/trigger-filter code is ever
+  evaluated and no `<script>` in a swapped fragment is run, so a template
+  must not rely on either) and `historyCacheSize: 0` (no page snapshot
+  is ever kept in `sessionStorage`).
 - One shared stylesheet, a small utility-class set (`.button`, `.panel`,
   `.data-table`, `.badge`, `.alert`, `.form`, `.page-header`, ...).
 - Collapsible mobile nav is a checkbox-driven CSS toggle, not JS — works
@@ -337,7 +342,11 @@ raising the 403.
 Set unconditionally by the app itself, regardless of any reverse proxy
 in front: a strict CSP (no inline scripts/styles, no external origins),
 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`.
+`Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`,
+`Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Resource-Policy: same-origin`, and `Cache-Control: no-store`
+on everything outside `/static/` (unless a route set its own), so pages
+with inventory or one-time secrets stay out of browser and proxy caches.
 `Strict-Transport-Security` added when `APP_ENV=production`. Bundled
 Caddy additionally sets its own HSTS and strips `Server` at the edge.
 
